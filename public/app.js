@@ -124,6 +124,10 @@ form.onsubmit = event => {
   if ($('answer').value.trim()) review(false);
 };
 $('reveal').onclick = () => review(true);
+function showVerdict(label, outcome = 'other') {
+  $('verdict').textContent = label;
+  $('verdict').dataset.outcome = outcome;
+}
 function review(skipped) {
   if (state !== 'asking') return;
   stopAudio();
@@ -141,7 +145,9 @@ function review(skipped) {
   correct = !skipped && matches(answer,reverse ? c.zh : c.en,phrase,reverse);
   form.hidden = scene.hidden = $('keys').hidden = true;
   $('feedback').hidden = false;
-  $('verdict').textContent = skipped ? 'Answer revealed' : correct ? 'Correct!' : 'Different from the reference';
+  if (skipped) showVerdict('Answer revealed');
+  else if (correct) showVerdict('Correct!', 'correct');
+  else showVerdict('Different from the reference');
   $('response').textContent = skipped ? '' : 'Your answer: ' + answer;
   $('term').textContent = c.zh;
   $('reading').textContent = c.py;
@@ -165,7 +171,7 @@ function review(skipped) {
 }
 $('accept').onclick = () => {
   correct = true;
-  $('verdict').textContent = 'Marked correct';
+  showVerdict('Marked correct', 'correct');
   showSchedule();
   $('accept').hidden = true;
 };
@@ -408,13 +414,13 @@ $('logout').onclick = async () => {
 };
 $('override').onclick = () => {
   correct = false;
-  $('verdict').textContent = 'Marked incorrect';
+  showVerdict('Marked incorrect', 'incorrect');
   $('override').hidden = true;
   $('accept').hidden = false;
   showSchedule();
 };
 async function gradeAnswer(c,answer,turn) {
-  $('verdict').textContent = 'Checking with ChatGPT…';
+  showVerdict('Checking with ChatGPT…');
   $('accept').hidden = $('next').disabled = $('scheduled').hidden = true;
   try {
     const result = await request('/grade',{model:$('model').value,answer,
@@ -422,12 +428,14 @@ async function gradeAnswer(c,answer,turn) {
       prompt:reverse?c.en:c.zh,reference:reverse?c.zh:c.en});
     if (revision !== turn) return;
     correct = result.verdict === 'alternative';
-    $('verdict').textContent = {alternative:'Correct alternative',close:'Almost correct',incorrect:'Incorrect'}[result.verdict];
+    if (correct) showVerdict('Correct alternative', 'correct');
+    else if (result.verdict === 'incorrect') showVerdict('Incorrect', 'incorrect');
+    else showVerdict('Almost correct');
     $('explanation').textContent = result.explanation;
     $('override').hidden = !correct;
   } catch (e) {
     if (revision !== turn) return;
-    $('verdict').textContent = 'Different from the reference';
+    showVerdict('Different from the reference');
     $('explanation').textContent = 'Reference only · ' + e.message;
   } finally {
     if (revision === turn) {
