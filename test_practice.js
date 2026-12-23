@@ -40,3 +40,21 @@ test('overdue items precede new prompts, with early practice only when caught up
   assert.deepEqual(planRound(cards,schedule,10).map(r=>r.key),['oldest','due','new']);
   assert.deepEqual(planRound(cards.slice(1),schedule,1).map(r=>r.key),['oldest','due','later']);
 });
+const {practicePool} = require('./public/practice');
+const library = {
+  lessons:[{title:'Class',body:'Chinese: 咖啡\nPinyin: kāfēi\nMeaning: coffee\n> 我喝咖啡。\n> Wǒ hē kāfēi.\n> I drink coffee.'},
+           {empty:true,body:'他喝茶。\nTā hē chá.\nHe drinks tea.'}],
+  grammar:[{title:'Aspect',body:'I said:\n我吃饭。\nWǒ chī fàn.\nI eat rice.\nCorrect version:\n我吃饭了。\nWǒ chī fàn le.\nI have eaten.'}]
+};
+test('main exercises include lesson words, grammar and lesson sentences',()=>{
+  assert.deepEqual(practicePool([],library,false).map(c=>c.Mandarin),['咖啡']);
+  assert.deepEqual(practicePool([],library,true).map(c=>c.sentence.zh),['我吃饭了。','我喝咖啡。']);
+  const words = [{Mandarin:'咖啡',Meaning:'coffee drink',Pinyin:'kāfēi'}];
+  assert.deepEqual(practicePool(words,library,false).map(c=>c.Meaning),['coffee drink']);
+});
+test('due reviews stay first and new cards rotate across sources',()=>{
+  const cards = ['a','b','c','d','e'].map(key=>({key}));
+  cards[2].source={kind:'grammar'};
+  cards[3].source={kind:'lessons'};
+  assert.deepEqual(planRound(cards,{e:{due:1}},2).map(c=>c.key),['e','a','c','d','b']);
+});

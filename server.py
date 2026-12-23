@@ -4,6 +4,8 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit
 import chatgpt
 import tutor
+import notes
+import threading
 import getpass
 import json
 import os
@@ -18,6 +20,17 @@ CACHE = DATA / 'vocabulary.json'
 SOURCE_FILE = DATA / '.private' / 'notion-source'
 SOURCE = os.getenv('NOTION_DATA_SOURCE_ID') or (
     SOURCE_FILE.read_text().strip() if SOURCE_FILE.is_file() else '')
+PRIVATE = DATA / '.private'
+SYNC_LOCK = threading.Lock()
+
+
+def note_source(kind, variable):
+    path = PRIVATE / (kind+'-source')
+    return os.getenv(variable) or (path.read_text().strip() if path.exists() else '')
+
+
+SOURCES = {'grammar':note_source('grammar','NOTION_GRAMMAR_PAGE_ID'),
+           'lessons':note_source('lessons','NOTION_LESSONS_DATA_SOURCE_ID')}
 TOKEN = os.getenv('NOTION_TOKEN')
 if os.getenv('NOTION_TOKEN_FILE'):
     TOKEN = Path(os.environ['NOTION_TOKEN_FILE']).read_text().strip()
@@ -63,6 +76,31 @@ def refresh():
     os.replace(temp.name, CACHE)
 
 
+def refresh_all():
+    failed = []
+    errors = (OSError, KeyError, TypeError, ValueError)
+    if SOURCE:
+        try:
+            refresh()
+        except errors:
+            failed.append('vocabulary')
+    client = notes.Notion(TOKEN)
+    for kind, source in SOURCES.items():
+        if not source:
+            continue
+        try:
+            pages = getattr(client,kind)(source,notes.read(PRIVATE,kind))
+            notes.write(PRIVATE,kind,pages)
+        except errors:
+            failed.append(kind)
+    return failed
+
+
+def generate_round(data):
+    library = {kind:notes.read(PRIVATE,kind) for kind in SOURCES}
+    return tutor.generate(data,library)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_request(self, code='-', size='-'):
         # Never log callback codes or state.
@@ -105,7 +143,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/deck':
             sample = not CACHE.is_file()
             rows = json.loads(((ROOT / 'sample.json') if sample else CACHE).read_text())
-            return self.send(json.dumps(dict(rows=rows, sample=sample, connected=bool(TOKEN and SOURCE), ai=bool(chatgpt.account().get('access')))).encode())
+            library = {kind:notes.read(PRIVATE,kind) for kind in SOURCES}
+            enabled = bool(TOKEN and (SOURCE or any(SOURCES.values())))
+            return self.send(json.dumps(dict(rows=rows, sample=sample, connected=enabled,
+                library=library,ai=bool(chatgpt.account().get('access')))).encode())
         self.send_error(404)
 
     def ai_request(self):
@@ -119,7 +160,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < size <= 32768 or self.headers.get_content_type() != 'application/json':
                     return self.send_error(400)
                 data = json.loads(self.rfile.read(size))
-                result = tutor.grade(data) if self.path == '/grade' else tutor.generate(data)
+                actions = {'/grade':tutor.grade, '/generate':generate_round}
+                result = actions[self.path](data)
         except chatgpt.Problem as error:
             message = str(error)
         except HTTPError as error:
@@ -144,13 +186,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.redirect(chatgpt.begin(PORT))
         if self.path in ('/models','/grade','/generate','/logout'):
             return self.ai_request()
-        if self.path != '/refresh' or not (TOKEN and SOURCE):
+        if self.path != '/refresh' or not (TOKEN and (SOURCE or any(SOURCES.values()))):
             return self.send_error(403)
+        if not SYNC_LOCK.acquire(blocking=False):
+            return self.send(b'{"error":"Already refreshing"}',status=409)
         try:
-            refresh()
-        except (OSError, KeyError, TypeError, ValueError):
-            return self.send(b'{"error":"Sync failed"}', status=502)
-        self.send(b'{}')
+            failed = refresh_all()
+        finally:
+            SYNC_LOCK.release()
+        self.send(json.dumps({'failed':failed}).encode())
 
 
 if __name__ == '__main__':
@@ -162,7 +206,7 @@ if __name__ == '__main__':
             TOKEN = getpass.getpass('Notion token: ').strip()
             if not TOKEN:
                 parser.error('A token is required with --notion')
-        if TOKEN and not SOURCE:
+        if TOKEN and not (SOURCE or any(SOURCES.values())):
             parser.error('Set NOTION_DATA_SOURCE_ID when configuring Notion')
         print(f'Open http://127.0.0.1:{PORT}')
         server.serve_forever()

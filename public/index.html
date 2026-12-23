@@ -22,6 +22,7 @@
 </div>
 <div class="progress"><span id="counter"></span><div id="steps"></div><button id="restart" title="New session" aria-label="New session"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></div>
 <article>
+<div id="preparing" hidden><p role="status">Creating examples from your study material…</p><button id="useOriginal">Use original examples</button></div>
 <div class="scene">
 <div id="instruction"></div>
 <div id="player" hidden>
@@ -46,16 +47,22 @@
 </article>
 <footer><span id="source"></span><span id="mix"></span><span id="keys">Press <kbd>Enter ↵</kbd> to check</span></footer>
 </section>
-<section id="catalog" hidden><h2>Library</h2><p id="status"></p><button id="sync">Refresh from Notion</button><input id="search" type="search" placeholder="Search Mandarin, pinyin or English" aria-label="Search library"><div id="list"></div></section>
+<section id="catalog" hidden><h2>Library</h2><p id="status"></p><button id="sync">Refresh from Notion</button><div class="switch" id="sections">
+<button data-section="words" class="selected">Vocabulary</button>
+<button data-section="grammar">Grammar</button>
+<button data-section="lessons">Lessons</button>
+</div>
+<input id="search" type="search" placeholder="Search Mandarin, pinyin or English" aria-label="Search library"><div id="list"></div></section>
 </main>
 <dialog><h2 id="title"></h2><p id="message"></p><button id="cancel">Cancel</button><button id="confirm">Continue</button></dialog>
 <dialog id="settings">
 <h2>AI practice</h2>
-<p>Use your ChatGPT plan or credits for new sentences and feedback. Only the selected study material and submitted answers are sent to OpenAI.</p>
+<p>Use your ChatGPT plan or credits for new sentences and feedback. Generation sends the round’s examples, short grammar and lesson excerpts, and familiar words to OpenAI. Grading sends individual answers and references.</p>
 <form id="login" action="/login" method="post"><button>Continue with ChatGPT</button></form>
 <div id="connected" hidden>
 <label>Model <select id="model"></select></label>
 <label><input id="evaluate" type="checkbox" checked> Check answers that differ from the reference</label>
+<label><input id="autoGenerate" type="checkbox"> Generate fresh examples automatically for new phrase and listening rounds</label>
 <p id="aiError" role="status"></p>
 <button id="logout">Sign out</button>
 </div>

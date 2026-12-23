@@ -43,8 +43,7 @@ function change(action) {
 function start(retry) {
   stopAudio();
   repeats = 0;
-  const pool = retry || rows.map(r => ({...r, sentence:parseExample(r.example || '')}))
-    .filter(r => !phrase || r.sentence);
+  const pool = retry || practicePool(rows,library,phrase);
   if (!pool.length) {
     state = 'idle';
     $('library').click();
@@ -74,8 +73,11 @@ function start(retry) {
   if (listening) updateVoices();
   $('from').textContent = reverse ? 'English' : 'Mandarin';
   $('to').textContent = reverse ? 'Mandarin' : 'English';
-  $('source').textContent = sourceName + ' · ' + pool.length + (retry ? ' to review' : phrase ? ' phrases' : ' words');
+  $('source').textContent = retry ? 'Mistake review' : (pool.some(r=>r.source) ? 'Study library' : sourceName) +
+    ' · ' + pool.length + (phrase ? ' phrases' : ' words');
   render();
+  if (!retry && connected && phrase && $('autoGenerate').checked && $('model').value)
+    generateRound();
 }
 function progress() {
   $('counter').textContent = Math.min(index+1,deck.length) + ' / ' + deck.length;
@@ -91,6 +93,7 @@ function current() {
 }
 function render() {
   revision++;
+  $('preparing').hidden = true;
   $('generate').disabled = false;
   $('generate').textContent = 'Generate sentences';
   $('generate').hidden = !phrase || index !== 0 || !connected;
@@ -143,8 +146,12 @@ function review(skipped) {
   $('term').textContent = c.zh;
   $('reading').textContent = c.py;
   $('meaning').textContent = c.en;
-  const s = deck[index].sentence;
-  $('example').textContent = listening ? [deck[index].Mandarin, deck[index].Pinyin, deck[index].Meaning].join(' · ') : phrase ? '' : s ? [s.zh,s.py,s.en].filter(Boolean).join('\n') : deck[index].example;
+  const card = deck[index];
+  const s = card.sentence;
+  const example = !phrase && s ? [s.zh,s.py,s.en].filter(Boolean).join('\n') :
+    listening && card.Mandarin ? [card.Mandarin,card.Pinyin,card.Meaning].join(' · ') :
+    !phrase ? card.example : '';
+  $('example').textContent = [example,s?.focus,s?.sourceTitle || card.source?.title].filter(Boolean).join('\n');
   $('accept').hidden = skipped || correct;
   $('next').textContent = index+1 === deck.length ? 'See results' : 'Next →';
   showSchedule();
@@ -189,7 +196,7 @@ $('next').onclick = () => {
   if (!persistent) $('details').textContent += ' · Reviews saved in memory only';
   $('retry').hidden = !misses.length;
   if (listening) $('details').textContent += ' · ' + repeats + ' extra plays';
-  const line = [new Date().toLocaleDateString(), listening?'Listening':phrase?'Phrases':'Vocabulary',
+  const line = [new Date().toLocaleDateString(), (listening?'Listening':phrase?'Phrases':'Vocabulary'),
     reverse?'EN → ZH':'ZH → EN',$('score').textContent + (listening ? ' · ' + repeats + ' extra plays' : '')].join(' · ');
   try {
     localStorage.setItem(historyKey,JSON.stringify([line,...practiceHistory()].slice(0,30)));
@@ -279,9 +286,40 @@ $('slow').onclick = () => play(0.75);
 $('voice').onchange = () => { stopAudio(); $('audioStatus').textContent = ''; };
 window.addEventListener('pagehide',stopAudio);
 
+let library = {grammar:[], lessons:[]}, section = 'words';
+const tabs = document.querySelectorAll('#sections button');
+for (const tab of tabs) tab.onclick = () => {
+  section = tab.dataset.section;
+  for (const button of tabs) button.classList.toggle('selected',button === tab);
+  $('search').value = '';
+  list();
+};
+function noteRow(note) {
+  const row = document.createElement('details');
+  const label = document.createElement('summary');
+  label.textContent = [note.title,note.empty ? 'Awaiting notes' : note.takeaway].filter(Boolean).join(' · ');
+  const info = document.createElement('small');
+  info.textContent = [note.date,...(note.topics || []),note.status,
+    note.partial && 'Some blocks are unavailable'].filter(Boolean).join(' · ');
+  const body = document.createElement('div');
+  body.className = 'noteBody';
+  body.textContent = note.empty ? 'Add notes in Notion and refresh to enable practice.' : note.body || 'No text on this page';
+  row.append(label,info,body);
+  return row;
+}
 function list() {
   const query = normalize($('search').value);
-  const items = rows.filter(r=>normalize([r.Mandarin,r.Pinyin,r.Meaning].join(' ')).includes(query));
+  const words = section === 'words';
+  $('search').placeholder = words ? 'Search Mandarin, pinyin or English' : 'Search titles and notes';
+  if (!words) {
+    const items = library[section].filter(n => normalize([n.title,n.takeaway,n.date,
+      n.status,...(n.topics || []),n.body].join(' ')).includes(query));
+    $('list').replaceChildren(...items.map(noteRow));
+    if (!items.length) $('list').textContent = library[section].length ? 'No matching notes' :
+      'No notes yet. Configure this source and grant your Notion connection read access, then refresh.';
+    return;
+  }
+  const items = rows.filter(r=>normalize([r.Mandarin,r.Pinyin,r.Meaning,r.example].join(' ')).includes(query));
   $('list').replaceChildren(...items.map(r=>{
     const row = document.createElement('details');
     const label = document.createElement('summary');
@@ -308,19 +346,28 @@ async function load() {
   const data = await response.json();
   sourceName = data.sample ? 'Sample' : 'Notion';
   rows = data.rows;
+  library = data.library || {grammar:[],lessons:[]};
+  const counts = [rows.length,library.grammar.length,library.lessons.length];
+  tabs.forEach((tab,i) => {
+    tab.textContent = ['Vocabulary','Grammar','Lessons'][i] + ' ' + counts[i];
+  });
   configureAI(data.ai);
   $('sync').hidden = !data.connected;
-  $('status').textContent = rows.length + (data.sample ? ' sample words. ' : ' words from Notion. ') + (data.connected ?
-    'Refresh to load changes.' : 'Configure Notion on the server to enable refresh.');
+  $('status').textContent = (data.sample ? 'Using sample vocabulary. ' : '') +
+    (data.connected ? 'Refresh to load changes from Notion.' : 'Local copy · Connect Notion to refresh.');
   start();
   list();
 }
 $('sync').onclick = ()=>change(async ()=>{
   $('sync').disabled = true;
-  $('status').textContent = 'Refreshing…';
+  $('status').textContent = 'Refreshing Notion pages… This may take a minute.';
   try {
-    if(!(await fetch('/refresh',{method:'POST'})).ok) throw Error();
+    const response = await fetch('/refresh',{method:'POST'});
+    if (!response.ok) throw Error();
+    const {failed = []} = await response.json();
     await load();
+    if (failed.length) $('status').textContent = 'Could not refresh ' + failed.join(', ') +
+      '. Previous copies kept. Check source IDs and Notion access.';
   } catch { $('status').textContent = 'Refresh failed. Check your connection and Notion access. Your previous deck is still available.'; }
   finally { $('sync').disabled = false; }
 });
@@ -338,7 +385,7 @@ async function configureAI(enabled) {
   $('model').replaceChildren();
   $('aiSettings').textContent = enabled ? '✦ ChatGPT settings' : '✦ AI practice';
   $('generate').hidden = !enabled || !phrase || index !== 0 || state !== 'asking';
-  if (!enabled) return;
+  if (!enabled) { $('autoGenerate').checked = false; return; }
   $('aiError').textContent = 'Loading available models…';
   try {
     const models = await request('/models');
@@ -390,26 +437,32 @@ async function gradeAnswer(c,answer,turn) {
     }
   }
 }
-$('generate').onclick = () => change(async () => {
+$('generate').onclick = () => change(generateRound);
+$('useOriginal').onclick = () => render();
+async function generateRound() {
   if (!$('model').value) return $('aiSettings').click();
   const turn = ++revision;
   stopAudio();
-  $('generate').disabled = true;
-  $('generate').textContent = 'Generating…';
+  state = 'generating';
+  scene.hidden = form.hidden = $('generate').hidden = $('keys').hidden = true;
+  $('preparing').hidden = false;
   try {
-    const words = deck.map(r => ({Mandarin:r.Mandarin,Meaning:r.Meaning,original:r.sentence.zh}));
-    const sentences = await request('/generate',{model:$('model').value,words});
+    const words = deck.map(r => ({
+      Mandarin:r.Mandarin, Meaning:r.Meaning, original:r.sentence.zh,
+      source:r.source && {kind:r.source.kind,id:r.source.id}
+    }));
+    const vocabulary = rows.map(r=>r.Mandarin).filter(Boolean).slice(0,300);
+    const sentences = await request('/generate',{model:$('model').value,words,vocabulary});
     if (revision !== turn) return;
-    deck = deck.map((r,i) => ({...r,sentence:sentences[i]}));
-    $('source').textContent = 'ChatGPT · ' + deck.length + ' new phrases';
+    deck = deck.map((r,i) => sentences[i] ? {...r,sentence:sentences[i]} : r);
+    $('source').textContent = 'ChatGPT · ' + sentences.filter(Boolean).length + ' new phrases';
     render();
   } catch (e) {
-    if (revision === turn) notice('Original round kept',e.message);
-  } finally {
-    $('generate').disabled = false;
-    $('generate').textContent = 'Generate sentences';
+    if (revision !== turn) return;
+    render();
+    notice('Original round kept',e.message);
   }
-});
+}
 if (location.hash === '#connected') {
   try {
     if (!localStorage.getItem('bye-welcome')) {

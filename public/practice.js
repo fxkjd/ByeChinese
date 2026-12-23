@@ -21,6 +21,76 @@ function mandarinVoices(voices) {
     .sort((a,b) => rank(a) - rank(b));
 }
 
+// Keep only clearly aligned examples. Never use a learner's uncorrected attempt.
+function noteCards(library, phrases) {
+  const cards = [];
+  for (const kind of ['grammar','lessons']) {
+    for (const note of library[kind] || []) {
+      if (note.empty || !note.body) continue;
+      const lines = note.body.split('\n').map(s=>s.trim().replace(/^[>•-]\s*/,'').trim()).filter(Boolean);
+      const source = {kind, id:note.id, title:note.title};
+      let incorrect = false;
+      for (let i=0;i<lines.length-2;i++) {
+        const [zh, py, en] = [lines[i],lines[i+1],lines[i+2]];
+        if (/^(i said|incorrect|wrong|mistake|❌|错误|错句)/i.test(zh)) incorrect = true;
+        if (/^(correct|✅|正确|example|useful sentences|new vocabulary|grammar$)/i.test(zh)) incorrect = false;
+        if (incorrect) continue;
+        if (!phrases) {
+          const word = zh.match(/^Chinese:\s*([\p{Script=Han}]{1,12})$/iu);
+          const reading = py.match(/^Pinyin:\s*(.+)$/i);
+          const meaning = en.match(/^Meaning:\s*(.+)$/i);
+          if (word && reading && meaning && /[a-z]/i.test(meaning[1])) {
+            cards.push({Mandarin:word[1], Pinyin:reading[1], Meaning:meaning[1],source});
+          }
+          continue;
+        }
+        if (!/^[\p{Script=Han}0-9，。？！、…“”‘’.,!?\s]+$/u.test(zh) ||
+            (zh.match(/\p{Script=Han}/gu)||[]).length < 3) continue;
+        if (!/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i.test(py) || /[\p{Script=Han}:]/u.test(py)) continue;
+        if (!/[a-z]+\s+[a-z]/i.test(en) || /[\p{Script=Han}:]/u.test(en)) continue;
+        const translation = en.replace(/English meaning$/i,'').split(' — ')[0].trim();
+        if (!translation || translation.length > Math.max(50,zh.length*8) ||
+            /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]|^But what if|^The first verb/i.test(translation)) continue;
+        cards.push({sentence:{zh,py,en:translation},source});
+      }
+    }
+  }
+  return cards;
+}
+
+function practicePool(rows, library, phrases) {
+  const pool = rows.map(r => ({...r,sentence:parseExample(r.example || '')}))
+    .filter(r => !phrases || r.sentence);
+  const identity = card => normalize(phrases ? card.sentence.zh : card.Mandarin);
+  const seen = new Map(pool.map(card=>[identity(card),card]));
+  for (const card of noteCards(library,phrases)) {
+    const key = identity(card);
+    const existing = seen.get(key);
+    if (existing) {
+      // Preserve the established reference and review key when notes repeat a word.
+      if (!existing.source) existing.source = card.source;
+    } else {
+      pool.push(card);
+      seen.set(key,card);
+    }
+  }
+  return pool;
+}
+
+function mixSources(cards) {
+  const groups = new Map();
+  for (const card of cards) {
+    const name = card.source?.kind || 'vocabulary';
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(card);
+  }
+  const mixed = [];
+  for (let i=0;mixed.length<cards.length;i++) {
+    for (const group of groups.values()) if (group[i]) mixed.push(group[i]);
+  }
+  return mixed;
+}
+
 const day = 86400000;
 const intervals = [10 * 60000, day, 3 * day, 7 * day, 14 * day, 30 * day, 60 * day];
 
@@ -48,10 +118,10 @@ function planRound(shuffled, schedule, now) {
   const byTime = (a,b) => schedule[a.key].due - schedule[b.key].due;
   due.sort(byTime);
   early.sort(byTime);
-  const ready = due.concat(fresh);
+  const ready = due.concat(mixSources(fresh));
   return (ready.length ? ready : early).slice(0,10);
 }
 
 if (typeof module !== 'undefined') module.exports = {
-  parseExample, matches, mandarinVoices, reviewKey, nextReview, planRound
+  parseExample, matches, mandarinVoices, reviewKey, nextReview, planRound, noteCards, mixSources, practicePool
 };

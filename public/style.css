@@ -102,3 +102,12 @@ button:disabled{opacity:.6;cursor:default}
 #explanation:not(:empty){background:#f3f6ee;border-radius:12px;padding:14px;text-align:left}
 #settings p{font-size:15px}
 @media(max-width:420px){.airow button{font-size:13px}}
+#sections{margin-top:22px}
+#sections button{flex:1;padding:9px 3px}
+details small{color:var(--muted);font-size:14px}
+details small:not(:empty){display:block;margin-bottom:12px}
+.noteBody{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;color:var(--ink);background:#fffefa;padding:20px;border-radius:14px;margin-top:12px}
+summary{overflow-wrap:anywhere}
+@media(max-width:390px){#sections button{font-size:12px}.noteBody{padding:12px}}
+#preparing{padding:60px 20px}
+#useOriginal{background:#e6eee6;color:#285642}

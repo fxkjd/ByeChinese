@@ -6,6 +6,8 @@ services:
       - "127.0.0.1:8765:8765"
     environment:
       NOTION_DATA_SOURCE_ID: ${NOTION_DATA_SOURCE_ID:-}
+      NOTION_GRAMMAR_PAGE_ID: ${NOTION_GRAMMAR_PAGE_ID:-}
+      NOTION_LESSONS_DATA_SOURCE_ID: ${NOTION_LESSONS_DATA_SOURCE_ID:-}
       NOTION_TOKEN: ${NOTION_TOKEN:-}
     volumes:
       - study:/data

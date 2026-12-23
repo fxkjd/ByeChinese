@@ -43,7 +43,7 @@ In Docker, set both values in a private `.env` file as described in [DEPLOY.md](
 
 Choose **AI practice → Continue with ChatGPT** to authorize [ChatGPT plan usage](https://developers.openai.com/siwc/token-sharing-open-source) on an eligible account. Check [usage and limits](https://chatgpt.com/settings/usage). One account is shared by the entire installation.
 
-Exact matches and reveals are local. When enabled, AI evaluation sends the prompt, reference, mode, direction and your non-matching answer to OpenAI. You can override an assessment before advancing. **Generate sentences** in Phrases or Listening sends the current round's words, meanings and original Mandarin examples. Generated examples last for that round and retries. Progress stays with the original cards. AI feedback can be wrong.
+Exact matches and reveals are local. When enabled, AI evaluation sends the prompt, reference, mode, direction and your non-matching answer to OpenAI. You can override an assessment before advancing. **Generate sentences** in Phrases or Listening sends the round's targets, references, up to 300 vocabulary words, and short excerpts from relevant notes (up to 650 characters of body text plus the title and takeaway per card). Enable automatic generation in ChatGPT settings to request variations each time a new phrase or listening round starts during this visit. Choosing the original examples while waiting does not reverse a request already sent. Generated examples last for that round and retries. Progress stays with the original cards. AI feedback can be wrong.
 
 ## Progress and privacy
 
@@ -54,3 +54,18 @@ Keep `.private/`, `.env`, the Docker data volume and `vocabulary.json` private. 
 ## License
 
 [MIT](LICENSE)
+
+## Grammar and lesson notes
+
+Library includes searchable Grammar and Lessons tabs. These are optional and use the same read-only Notion connection. Grant it access to the grammar index and the lessons database, including their child pages. Set these environment variables alongside the vocabulary settings and restart the server or recreate the Compose container.
+
+| Variable | Notion source |
+| --- | --- |
+| `NOTION_GRAMMAR_PAGE_ID` | Index page containing child pages for grammar topics. Nested child pages are included. |
+| `NOTION_LESSONS_DATA_SOURCE_ID` | Lessons data source with a Lesson title. Date, Topic (multi-select), Status (select) and Key takeaway (rich text) are optional. |
+
+Use **Library → Refresh from Notion**. The first refresh can take a minute. Text is read from the [page Markdown endpoint](https://developers.notion.com/reference/retrieve-page-markdown). Attachments are not downloaded. A failed section keeps its previous cache. Lessons with unchanged edit times are reused. Template pages are excluded and unfilled copies are flagged. The private notes cache lives under `.private/` in the data directory.
+
+Practice automatically mixes examples from Grammar and Lessons into Phrases and Listening. Lesson entries with Chinese, Pinyin and Meaning fields also feed Vocabulary. The local parser looks for consecutive Mandarin, tone-marked pinyin and English lines. It skips unfilled templates and unrecognized layouts. Overdue items take priority, then new cards rotate across available sources. The Library is for reading and search.
+
+ChatGPT uses the original example and nearby notes to create variations. For vocabulary examples, it samples additional grammar and lesson context. Generated items using notes must include a matching excerpt. This checks attribution, not linguistic accuracy. Failed variations fall back to the original. The source and teaching point appear after answering.

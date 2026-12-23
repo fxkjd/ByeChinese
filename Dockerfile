@@ -4,7 +4,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
     && mkdir -p /data/.private && chown -R 10001:10001 /data && chmod 700 /data /data/.private
-COPY chatgpt.py server.py tutor.py sample.json LICENSE ./
+COPY chatgpt.py server.py tutor.py notes.py sample.json LICENSE ./
 COPY public/ public/
 USER 10001:10001
 EXPOSE 8765
