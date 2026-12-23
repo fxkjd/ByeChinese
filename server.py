@@ -1,7 +1,7 @@
 """Private single-user practice server. Only public assets and study fields are served."""
 import argparse
 from urllib.error import HTTPError
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 import chatgpt
 import tutor
 import getpass
@@ -30,8 +30,11 @@ ASSETS = {'/practice.js': ('practice.js', 'text/javascript'), '/': ('index.html'
 def read_notion():
     rows = []
     params = {'page_size': 100}
+    # Notion 2026-12-01 returns only the title by default.
+    query = urlencode({'filter_properties': ['title', 'Meaning', 'Pinyin', 'Example sentence']},
+                      doseq=True)
     while True:
-        request = Request(f'https://api.notion.com/v1/data_sources/{SOURCE}/query',
+        request = Request(f'https://api.notion.com/v1/data_sources/{SOURCE}/query?{query}',
                           json.dumps(params).encode(),
                           {'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/json',
                            'Notion-Version': '2026-12-01'})
