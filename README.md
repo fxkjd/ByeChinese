@@ -1,0 +1,56 @@
+# ByeChinese
+
+A single-user Mandarin practice app for your own vocabulary. Try ten sample cards immediately. Connect a Notion data source to study your own material or use optional ChatGPT feedback.
+
+- Translate words and phrases between English and Mandarin in either direction.
+- Listen to a Mandarin sentence at normal speed or 0.75×, then type the English translation.
+- Reveal pinyin, review mistakes and track progress independently in all five modes.
+
+## Try it with Docker
+
+Use Docker Engine 28 or newer with the Compose plugin. From the repository directory, run
+
+```sh
+docker compose up -d --build --wait
+```
+
+Open [ByeChinese](http://127.0.0.1:8765). No account or API key is needed for sample practice. For a remote machine, follow the [VPS deployment guide](DEPLOY.md).
+
+**Keep this app private.** Every visitor can read the vocabulary and use the connected account. The default configuration publishes only on the host's loopback interface. Use a trusted, single-user host. Do not expose port 8765 publicly.
+
+## Local development
+
+Use Python 3.13 or 3.14 and Node.js 22+ for JavaScript tests.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest
+node --test test_practice.js
+python server.py
+```
+
+## Bring your own vocabulary
+
+You can copy [sample.json](sample.json) to `vocabulary.json` in the data directory and edit it. Each card needs Mandarin, Meaning, Pinyin and example. Separate English synonyms with semicolons. Use a Chinese sentence followed by optional pinyin, a spaced hyphen and an English translation. Only parseable examples appear in sentence practice.
+
+For Notion, create a [read-only internal connection](https://developers.notion.com/guides/connections-and-tokens/internal-connections) and grant access to your vocabulary database. Use its [data source ID](https://developers.notion.com/reference/retrieve-a-database), which can differ from the database ID. Required properties are **Mandarin** (title), **Meaning**, **Pinyin** and **Example sentence** (rich text).
+
+In Docker, set both values in a private `.env` file as described in [DEPLOY.md](DEPLOY.md). In development, set `NOTION_DATA_SOURCE_ID` in your environment and start with `python server.py --notion` for a hidden token prompt. Use **Library → Refresh from Notion** to replace the local deck. Refresh is manual and read-only in Notion. Back up any hand-edited deck first.
+
+## Optional AI practice
+
+Choose **AI practice → Continue with ChatGPT** to authorize [ChatGPT plan usage](https://developers.openai.com/siwc/token-sharing-open-source) on an eligible account. Check [usage and limits](https://chatgpt.com/settings/usage). One account is shared by the entire installation.
+
+Exact matches and reveals are local. When enabled, AI evaluation sends the prompt, reference, mode, direction and your non-matching answer to OpenAI. You can override an assessment before advancing. **Generate sentences** in Phrases or Listening sends the current round's words, meanings and original Mandarin examples. Generated examples last for that round and retries. Progress stays with the original cards. AI feedback can be wrong.
+
+## Progress and privacy
+
+Mistakes return after ten minutes or through immediate retry. Correct answers progress through 1, 3, 7, 14, 30 and 60 days. Each round prioritizes overdue cards, then unseen material. Your browser stores the schedule and last 30 scores per origin. These do not sync across devices. Browser speech may use an online provider.
+
+Keep `.private/`, `.env`, the Docker data volume and `vocabulary.json` private. Never include these in issues or pull requests. Contributions should include a test and pass the checks above.
+
+## License
+
+[MIT](LICENSE)

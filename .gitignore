@@ -1,0 +1,10 @@
+vocabulary.json
+.env*
+__pycache__/
+.private/
+!.env.example
+.venv/
+data/
+secrets/
+dist/
+*.pyc

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ByeChinese · Practice</title>
+<link rel="stylesheet" href="/style.css">
+<header><div class="bar">
+<strong><svg width="37" height="37" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#c64731"/><path d="M7 11 24 20 34 8 28 26 18 23 14 31 14 22Z" fill="#fff9ed"/><path d="M14 22 24 20 14 31Z" fill="#f3a18a"/></svg>ByeChinese</strong>
+<nav><button id="practice" class="selected">Practice</button><button id="library">Library</button></nav>
+<button id="history" aria-label="Practice history" title="Practice history"><svg viewBox="0 0 24 24"><path d="M4 20V11M11 20V4M18 20V8" stroke-width="3"/></svg></button>
+</div></header>
+<main>
+<section id="study">
+<div class="tools">
+<div class="switch"><button id="words" class="selected">Vocabulary</button><button id="phrases">Phrases</button><button id="listen">Listening</button></div>
+<button id="direction"><span id="from">Mandarin</span><svg viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg><span id="to">English</span></button>
+<select id="voice" aria-label="Mandarin voice" hidden></select>
+</div>
+<div class="airow">
+<button id="aiSettings">✦ AI practice</button>
+<button id="generate" hidden>Generate sentences</button>
+</div>
+<div class="progress"><span id="counter"></span><div id="steps"></div><button id="restart" title="New session" aria-label="New session"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></div>
+<article>
+<div class="scene">
+<div id="instruction"></div>
+<div id="player" hidden>
+<button id="play"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z" fill="currentColor"/></svg><span>Play</span></button>
+<button id="slow">0.75× Slow</button>
+<div id="audioStatus" role="status"></div>
+</div>
+<h1 id="prompt"></h1>
+<button id="hint"></button>
+</div>
+<form autocomplete="off">
+<div class="entry"><input id="answer" aria-label="Translation" required maxlength="500"><button id="check" disabled>Check <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
+<button type="button" id="reveal">Show answer</button>
+</form>
+<div id="feedback" aria-live="polite" hidden>
+<b id="verdict"></b><p id="response"></p><p id="explanation" role="status"></p><button id="override" hidden>Mark incorrect</button>
+<h2 id="term"></h2><div id="reading"></div><p id="meaning"></p>
+<button id="replay" hidden>Replay Mandarin</button><div id="example"></div>
+<p id="scheduled"></p><div class="actions"><button id="accept">Mark correct</button><button id="next"></button></div>
+</div>
+<div id="summary" hidden><h2 id="score"></h2><p id="details"></p><button id="retry">Review mistakes</button> <button id="again">New session</button></div>
+</article>
+<footer><span id="source"></span><span id="mix"></span><span id="keys">Press <kbd>Enter ↵</kbd> to check</span></footer>
+</section>
+<section id="catalog" hidden><h2>Library</h2><p id="status"></p><button id="sync">Refresh from Notion</button><input id="search" type="search" placeholder="Search Mandarin, pinyin or English" aria-label="Search library"><div id="list"></div></section>
+</main>
+<dialog><h2 id="title"></h2><p id="message"></p><button id="cancel">Cancel</button><button id="confirm">Continue</button></dialog>
+<dialog id="settings">
+<h2>AI practice</h2>
+<p>Use your ChatGPT plan or credits for new sentences and feedback. Only the selected study material and submitted answers are sent to OpenAI.</p>
+<form id="login" action="/login" method="post"><button>Continue with ChatGPT</button></form>
+<div id="connected" hidden>
+<label>Model <select id="model"></select></label>
+<label><input id="evaluate" type="checkbox" checked> Check answers that differ from the reference</label>
+<p id="aiError" role="status"></p>
+<button id="logout">Sign out</button>
+</div>
+<a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">Manage usage</a>
+<button id="dismiss">Close</button>
+</dialog>
+<script src="/practice.js"></script>
+<script src="/app.js"></script>
+</html>

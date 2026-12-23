@@ -1,0 +1,165 @@
+"""Private single-user practice server. Only public assets and study fields are served."""
+import argparse
+from urllib.error import HTTPError
+from urllib.parse import parse_qsl, urlsplit
+import chatgpt
+import tutor
+import getpass
+import json
+import os
+import tempfile
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parent
+DATA = Path(os.getenv('BYECHINESE_DATA',ROOT))
+CACHE = DATA / 'vocabulary.json'
+SOURCE_FILE = DATA / '.private' / 'notion-source'
+SOURCE = os.getenv('NOTION_DATA_SOURCE_ID') or (
+    SOURCE_FILE.read_text().strip() if SOURCE_FILE.is_file() else '')
+TOKEN = os.getenv('NOTION_TOKEN')
+if os.getenv('NOTION_TOKEN_FILE'):
+    TOKEN = Path(os.environ['NOTION_TOKEN_FILE']).read_text().strip()
+BIND = os.getenv('BYECHINESE_BIND','127.0.0.1')
+PORT = int(os.getenv('PORT', '8765'))
+ASSETS = {'/practice.js': ('practice.js', 'text/javascript'), '/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
+          '/style.css': ('style.css', 'text/css'), '/hills.svg': ('hills.svg', 'image/svg+xml')}
+
+
+def read_notion():
+    rows = []
+    params = {'page_size': 100}
+    while True:
+        request = Request(f'https://api.notion.com/v1/data_sources/{SOURCE}/query',
+                          json.dumps(params).encode(),
+                          {'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/json',
+                           'Notion-Version': '2026-12-01'})
+        with urlopen(request, timeout=15) as response:
+            page = json.load(response)
+        for item in page['results']:
+            if item['object'] != 'page':
+                continue
+            def field(name):
+                prop = item['properties'][name]
+                return ''.join(part['plain_text'] for part in prop[prop['type']]).strip()
+            if field('Mandarin') and field('Meaning'):
+                rows.append(dict(Mandarin=field('Mandarin'), Meaning=field('Meaning'),
+                                 Pinyin=field('Pinyin'), example=field('Example sentence')))
+        if not page['has_more']:
+            return rows
+        params['start_cursor'] = page['next_cursor']
+
+
+def refresh():
+    rows = read_notion()
+    if not rows:
+        raise ValueError('No usable vocabulary')
+    with tempfile.NamedTemporaryFile('w', dir=DATA, delete=False) as temp:
+        json.dump(rows, temp, ensure_ascii=False, indent=2)
+    os.replace(temp.name, CACHE)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_request(self, code='-', size='-'):
+        # Never log callback codes or state.
+        self.log_message('%s %s %s', self.command, self.path.split('?')[0], code)
+
+    def redirect(self, target):
+        self.send_response(303)
+        self.send_header('Location', target)
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.end_headers()
+
+    def send(self, body, mime='application/json', status=200):
+        self.send_response(status)
+        self.send_header('Content-Type', mime + '; charset=utf-8')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def valid_host(self):
+        return self.headers.get('Host') in (f'localhost:{PORT}', f'127.0.0.1:{PORT}')
+
+    def do_GET(self):
+        if not self.valid_host():
+            return self.send_error(403)
+        if urlsplit(self.path).path == '/auth/callback':
+            try:
+                chatgpt.finish(dict(parse_qsl(urlsplit(self.path).query)))
+                result = 'connected'
+            except Exception:
+                result = 'failed'
+            return self.redirect('/#' + result)
+        if self.path == '/healthz':
+            return self.send(b'{"ok":true}')
+        if self.path in ASSETS:
+            name, mime = ASSETS[self.path]
+            return self.send((ROOT / 'public' / name).read_bytes(), mime)
+        if self.path == '/deck':
+            sample = not CACHE.is_file()
+            rows = json.loads(((ROOT / 'sample.json') if sample else CACHE).read_text())
+            return self.send(json.dumps(dict(rows=rows, sample=sample, connected=bool(TOKEN and SOURCE), ai=bool(chatgpt.account().get('access')))).encode())
+        self.send_error(404)
+
+    def ai_request(self):
+        try:
+            if self.path == '/logout':
+                result = chatgpt.signout()
+            elif self.path == '/models':
+                result = chatgpt.models()
+            else:
+                size = int(self.headers.get('Content-Length',0))
+                if not 0 < size <= 32768 or self.headers.get_content_type() != 'application/json':
+                    return self.send_error(400)
+                data = json.loads(self.rfile.read(size))
+                result = tutor.grade(data) if self.path == '/grade' else tutor.generate(data)
+        except chatgpt.Problem as error:
+            message = str(error)
+        except HTTPError as error:
+            message = {429:'ChatGPT usage limit reached. Check Manage usage.',
+                       401:'Sign in again to renew ChatGPT access.',
+                       403:'Check ChatGPT plan permissions.',
+                       400:'ChatGPT rejected the request. Check sign-in or try another model.'}.get(
+                       error.code, 'ChatGPT is unavailable. Try again later.')
+        except (ValueError, KeyError, TypeError, AttributeError):
+            message = 'Unexpected exercise format. Try again.'
+        except OSError:
+            message = 'Could not reach ChatGPT. Check your connection.'
+        else:
+            return self.send(json.dumps(result).encode())
+        self.send(json.dumps(dict(error=message)).encode(), status=502)
+
+    def do_POST(self):
+        if not (self.valid_host()
+                and self.headers.get('Origin') == 'http://' + self.headers['Host']):
+            return self.send_error(403)
+        if self.path == '/login':
+            return self.redirect(chatgpt.begin(PORT))
+        if self.path in ('/models','/grade','/generate','/logout'):
+            return self.ai_request()
+        if self.path != '/refresh' or not (TOKEN and SOURCE):
+            return self.send_error(403)
+        try:
+            refresh()
+        except (OSError, KeyError, TypeError, ValueError):
+            return self.send(b'{"error":"Sync failed"}', status=502)
+        self.send(b'{}')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--notion', action='store_true', help='Prompt privately for a Notion token')
+    args = parser.parse_args()
+    with ThreadingHTTPServer((BIND, PORT), Handler) as server:
+        if args.notion:
+            TOKEN = getpass.getpass('Notion token: ').strip()
+            if not TOKEN:
+                parser.error('A token is required with --notion')
+        if TOKEN and not SOURCE:
+            parser.error('Set NOTION_DATA_SOURCE_ID when configuring Notion')
+        print(f'Open http://127.0.0.1:{PORT}')
+        server.serve_forever()

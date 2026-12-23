@@ -1,0 +1,22 @@
+services:
+  byechinese:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      NOTION_DATA_SOURCE_ID: ${NOTION_DATA_SOURCE_ID:-}
+      NOTION_TOKEN: ${NOTION_TOKEN:-}
+    volumes:
+      - study:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "3"
+volumes:
+  study:

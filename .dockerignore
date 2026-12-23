@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!requirements.txt
+!chatgpt.py
+!server.py
+!tutor.py
+!sample.json
+!LICENSE
+!public/
+public/**
+!public/index.html
+!public/style.css
+!public/app.js
+!public/practice.js
+!public/hills.svg

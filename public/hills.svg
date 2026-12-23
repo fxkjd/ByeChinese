@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 270">
+<defs>
+<linearGradient id="mist" x2="0" y2="1"><stop stop-color="#b2c2b9"/><stop offset="1" stop-color="#f8f6e9"/></linearGradient>
+<linearGradient id="ridge" x2=".1" y2="1"><stop stop-color="#54756e"/><stop offset="1" stop-color="#aebab0"/></linearGradient>
+<filter id="rough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence baseFrequency=".08 .19" numOctaves="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6"/></filter>
+<path id="pine" d="M0 0v-30l-4 9 2-1-6 7 6-2-9 9 8-2-10 8 12-2v7h2v-7l10 2-8-8 7 2-8-9 6 2-6-7 2 1L0-30" fill="#36594f"/>
+<g id="roof" fill="#365047"><path d="M-23 0Q-12 1 0-8Q12 1 23 0L18 3H-18Z"/><path d="M-12 3h24v7h-24z"/><path d="M-8 4v4M-3 4v4M3 4v4M8 4v4" stroke="#f0d7a4" stroke-width="2"/></g>
+</defs>
+<circle cx="605" cy="111" r="36" fill="#ec8965"/>
+<path d="M545 113h67l-34 2zm55 9h75l-54 2z" fill="#fffdf6"/>
+<g filter="url(#rough)">
+<path fill="url(#mist)" opacity=".6" d="M-5 112 22 88 60 136 89 108 118 130 153 126 222 196 274 210 302 196 389 222 466 179 498 188 536 146 559 154 592 132 621 153 665 98 695 114 725 60V275H-5Z"/>
+<path fill="url(#mist)" d="M-5 135 36 142 72 176 118 151 147 169 178 172 208 201 238 206 300 237 377 242 452 211 486 209 519 181 542 185 573 161 600 179 630 159 651 168 729 101V275H-5Z"/>
+<path fill="url(#ridge)" opacity=".65" d="M-8 105 27 120 58 162 89 176 116 198 174 209 209 232 310 266H-8ZM728 133 691 169 666 162 644 183 611 191 569 218 526 224 461 253 411 269H728Z"/>
+</g>
+<path fill="#dce4db" d="M0 254Q320 238 720 254V270H0Z"/>
+<path stroke="#fffdf6" d="M198 255h209m-33 5h161m-284 4h107"/>
+<g transform="translate(101 190)"><path d="M0-44V0" stroke="#365047" stroke-width="2"/><use href="#roof" transform="translate(0 -29) scale(.64)"/><use href="#roof" transform="translate(0 -19) scale(.79)"/><use href="#roof" transform="translate(0 -7)"/><use href="#roof" y="6"/><path d="M-17 16h34v10h-34z" fill="#365047"/></g>
+<g fill="#47665c" filter="url(#rough)"><path d="M-5 169 37 194 74 197 99 203 136 211 165 235 220 257 275 274H-5ZM725 162 696 187 666 197 644 221 607 230 574 252 489 275H725Z"/></g>
+<use href="#pine" transform="translate(36 201) scale(1.7)"/><use href="#pine" x="59" y="202"/><use href="#pine" x="143" y="222"/><use href="#pine" x="633" y="234"/><use href="#pine" transform="translate(682 214) scale(1.7)"/><use href="#pine" transform="translate(708 202) scale(2.4)"/>
+<path fill="#294a41" filter="url(#rough)" d="M-6 195 42 225 71 228 115 251 154 255 198 274H-6ZM726 209 683 226 654 231 634 250 570 274H726Z"/>
+<path stroke="#47564e" fill="none" stroke-width="1.6" d="M75 62q7 0 10 5 4-7 12-8m3-14q5 1 8 4 3-5 9-5M55 48q4 0 6 3 2-4 6-4"/>
+</svg>

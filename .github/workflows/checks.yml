@@ -1,0 +1,31 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest
+      - run: node --check public/app.js && node --test test_practice.js
+      - run: docker compose config --quiet
+      - run: docker compose up --build --wait --wait-timeout 120
+      - name: Check health, demo data and persistent storage
+        run: |
+          curl -fsS http://127.0.0.1:8765/healthz
+          curl -fsS http://127.0.0.1:8765/deck | python -c "import json,sys; d=json.load(sys.stdin); assert d['sample'] and len(d['rows'])==10 and not d['ai']"
+          docker compose exec -T byechinese python -c "import chatgpt,os; assert os.getuid()!=0; chatgpt.begin(8765)"
+          docker compose up --force-recreate --wait --wait-timeout 120
+          docker compose exec -T byechinese python -c "import chatgpt; assert chatgpt.account()['host']"
+      - if: always()
+        run: docker compose down
