@@ -37,7 +37,7 @@ You can copy [sample.json](sample.json) to `vocabulary.json` in the data directo
 
 For Notion, create a [read-only internal connection](https://developers.notion.com/guides/connections-and-tokens/internal-connections) and grant access to your vocabulary database. Use its [data source ID](https://developers.notion.com/reference/retrieve-a-database), which can differ from the database ID. Required properties are **Mandarin** (title), **Meaning**, **Pinyin** and **Example sentence** (rich text).
 
-In Docker, set both values in a private `.env` file as described in [DEPLOY.md](DEPLOY.md). In development, set `NOTION_DATA_SOURCE_ID` in your environment and start with `python server.py --notion` for a hidden token prompt. Use **Library → Refresh from Notion** to replace the local deck. Refresh is manual and read-only in Notion. Back up any hand-edited deck first.
+For Docker, choose [an environment variable, a mounted token file or GitHub Actions](DEPLOY.md#3-optional-notion-refresh). In development, set `NOTION_DATA_SOURCE_ID` in your environment and start with `python server.py --notion` for a hidden token prompt. Use **Library → Refresh from Notion** to replace the local deck. Refresh is manual and read-only in Notion. Back up any hand-edited deck first.
 
 ## Optional AI practice
 

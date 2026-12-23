@@ -29,17 +29,59 @@ For optional AI features, start sign-in through the tunnel. Keep the exact addre
 
 ## 3. Optional Notion refresh
 
-Follow the [schema instructions](README.md#bring-your-own-vocabulary). In the VPS checkout, create the private configuration once and edit it there.
+Follow the [schema instructions](README.md#bring-your-own-vocabulary). In the VPS checkout, set the source IDs you use in a private `.env` file. The same read-only connection must have access to those sources. Choose one token option below.
 
 ```sh
 umask 077
 cp -n .env.example .env
 chmod 600 .env
 nano .env
-docker compose up -d --wait
 ```
 
-Fill in both values. Keep secrets out of shell history. Docker administrators can inspect container environment variables. Avoid sharing expanded Compose output. In ByeChinese choose **Library → Refresh from Notion**. The first successful refresh replaces the demo. No Notion writes occur.
+### Option A — Compose environment
+
+Set `NOTION_TOKEN` in `.env` or export it in the shell that runs Compose. Run `docker compose up -d --wait`. Compose loads `.env` automatically. Direct Python launches use the process environment or `--notion` for a hidden prompt.
+
+### Option B — Mounted secret file
+
+Leave `NOTION_TOKEN` empty. On a standard rootful Linux Docker host, give the container's UID 10001 read access to a single file containing just the token. Keep the parent directory private. For rootless Docker, use the corresponding mapped UID. The optional `NOTION_TOKEN_FILE` setting in `.env` changes the host path.
+
+```sh
+mkdir -p -m 700 secrets
+sudo install -o 10001 -g 10001 -m 400 /path/to/private/token secrets/notion_token
+docker compose -f compose.yaml -f compose.secret.yaml up -d --force-recreate --wait
+```
+
+Use both Compose files for subsequent updates, including after rotating the token. Compose mounts the file at `/run/secrets/notion_token`. For a direct Python launch, set `NOTION_TOKEN_FILE` to a readable local file. A missing, empty or multiline file stops startup. See [Docker Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/).
+
+### Option C — GitHub Actions secret
+
+Add an [Actions secret](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) named `NOTION_TOKEN` to a protected deployment environment. Leave the token blank in the VPS `.env`. Reference it only in a trusted deployment job using that environment. Saving a secret on GitHub alone does not configure the server.
+
+This example assumes the job has already configured SSH authentication, pinned the VPS host key, and updated the VPS checkout at `~/ByeChinese`. In the deployment environment’s **Variables** tab, set `VPS_TARGET` to `user@host`. The token goes through SSH standard input. No credential is passed as a Docker build argument.
+
+```yaml
+- name: Start ByeChinese on the VPS
+  shell: bash
+  env:
+    NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+    VPS_TARGET: ${{ vars.VPS_TARGET }}
+  run: |
+    set -euo pipefail
+    test -n "$NOTION_TOKEN"
+    printf '%s\n' "$NOTION_TOKEN" | ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_TARGET" '
+      set -eu
+      cd "$HOME/ByeChinese"
+      IFS= read -r NOTION_TOKEN
+      test -n "$NOTION_TOKEN"
+      export NOTION_TOKEN
+      docker compose up -d --build --wait
+    '
+```
+
+Repeat this injection on each deployment or recreation. Running Compose again without the variable can clear the token. Container restarts retain the existing configuration. The included checks workflow uses no production credentials.
+
+Docker administrators can inspect container environments. Avoid sharing expanded Compose output, printing secrets or enabling shell tracing. Choose **Library → Refresh from Notion** after startup. The first successful vocabulary refresh replaces the demo. No Notion writes occur.
 
 ## Maintenance
 

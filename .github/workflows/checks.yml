@@ -27,5 +27,14 @@ jobs:
           docker compose exec -T byechinese python -c "import chatgpt,os; assert os.getuid()!=0; chatgpt.begin(8765)"
           docker compose up --force-recreate --wait --wait-timeout 120
           docker compose exec -T byechinese python -c "import chatgpt; assert chatgpt.account()['host']"
+      - name: Verify mounted Notion token using a local fixture
+        run: |
+          mkdir -m 700 secrets
+          printf '%s\n' 'ci-only' > "$RUNNER_TEMP/notion-fixture"
+          sudo install -o 10001 -g 10001 -m 400 "$RUNNER_TEMP/notion-fixture" secrets/notion_token
+          export NOTION_DATA_SOURCE_ID=ci-source
+          docker compose -f compose.yaml -f compose.secret.yaml up -d --force-recreate --wait --wait-timeout 120
+          docker compose exec -T byechinese python -c "import os,server; assert not os.getenv('NOTION_TOKEN') and server.TOKEN == 'ci-only'"
+          curl -fsS http://127.0.0.1:8765/deck | python -c "import json,sys; body=sys.stdin.read(); assert json.loads(body)['connected'] and 'ci-only' not in body"
       - if: always()
         run: docker compose down

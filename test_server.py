@@ -33,3 +33,24 @@ class SyncTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     server.refresh()
                 self.assertEqual(cache.read_text(), 'previous')
+
+
+class TokenTests(unittest.TestCase):
+    def test_environment_is_optional(self):
+        with patch.dict('os.environ', {}, clear=True):
+            self.assertFalse(server.notion_token())
+        with patch.dict('os.environ', {'NOTION_TOKEN':'  example  '}, clear=True):
+            self.assertEqual(server.notion_token(), 'example')
+
+    def test_file_takes_precedence_and_rejects_bad_mounts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'token'
+            with patch.dict('os.environ', {'NOTION_TOKEN':'fallback', 'NOTION_TOKEN_FILE':str(path)}):
+                with self.assertRaisesRegex(SystemExit, 'Cannot read'):
+                    server.notion_token()
+                for bad in ('  ', 'first\nsecond'):
+                    path.write_text(bad)
+                    with self.assertRaisesRegex(SystemExit, 'single non-empty'):
+                        server.notion_token()
+                path.write_text('from-file\n')
+                self.assertEqual(server.notion_token(), 'from-file')

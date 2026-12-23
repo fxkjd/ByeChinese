@@ -31,9 +31,23 @@ def note_source(kind, variable):
 
 SOURCES = {'grammar':note_source('grammar','NOTION_GRAMMAR_PAGE_ID'),
            'lessons':note_source('lessons','NOTION_LESSONS_DATA_SOURCE_ID')}
-TOKEN = os.getenv('NOTION_TOKEN')
-if os.getenv('NOTION_TOKEN_FILE'):
-    TOKEN = Path(os.environ['NOTION_TOKEN_FILE']).read_text().strip()
+
+
+def notion_token():
+    """An explicitly mounted token takes precedence, with no silent fallback."""
+    path = os.getenv('NOTION_TOKEN_FILE')
+    if not path:
+        return os.getenv('NOTION_TOKEN', '').strip()
+    try:
+        value = Path(path).read_text(encoding='utf-8').strip()
+    except (OSError, UnicodeError):
+        raise SystemExit('Cannot read NOTION_TOKEN_FILE. Check the mount and permissions.') from None
+    if not value or len(value.splitlines()) != 1:
+        raise SystemExit('NOTION_TOKEN_FILE must contain a single non-empty token.')
+    return value
+
+
+TOKEN = notion_token()
 BIND = os.getenv('BYECHINESE_BIND','127.0.0.1')
 PORT = int(os.getenv('PORT', '8765'))
 ASSETS = {'/practice.js': ('practice.js', 'text/javascript'), '/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
@@ -207,6 +221,6 @@ if __name__ == '__main__':
             if not TOKEN:
                 parser.error('A token is required with --notion')
         if TOKEN and not (SOURCE or any(SOURCES.values())):
-            parser.error('Set NOTION_DATA_SOURCE_ID when configuring Notion')
+            parser.error('Set a Notion vocabulary, grammar or lessons source ID.')
         print(f'Open http://127.0.0.1:{PORT}')
         server.serve_forever()
