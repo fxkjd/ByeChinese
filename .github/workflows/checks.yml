@@ -25,7 +25,7 @@ jobs:
           curl -fsS http://127.0.0.1:8765/healthz
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/deck)" = 401
           printf '%s\n' 'temporary-test-only' | docker compose exec -T byechinese python access.py test --stdin
-          curl -fsS -c "$RUNNER_TEMP/bye-cookie" --data 'username=test&password=temporary-test-only' http://127.0.0.1:8765/session
+          curl -fsS -H 'Origin: http://127.0.0.1:8765' -c "$RUNNER_TEMP/bye-cookie" --data 'username=test&password=temporary-test-only' http://127.0.0.1:8765/session
           curl -fsS -b "$RUNNER_TEMP/bye-cookie" http://127.0.0.1:8765/deck | python -c "import json,sys; d=json.load(sys.stdin); assert d['sample'] and len(d['rows'])==10 and not d['ai']"
           docker compose exec -T byechinese python -c "import chatgpt,os; assert os.getuid()!=0; chatgpt.begin(8765)"
           docker compose up --force-recreate --wait --wait-timeout 120
@@ -38,7 +38,7 @@ jobs:
           export NOTION_DATA_SOURCE_ID=ci-source
           docker compose -f compose.yaml -f compose.secret.yaml up -d --force-recreate --wait --wait-timeout 120
           docker compose exec -T byechinese python -c "import os,server; assert not os.getenv('NOTION_TOKEN') and server.TOKEN == 'ci-only'"
-          curl -fsS -c "$RUNNER_TEMP/bye-cookie" --data 'username=test&password=temporary-test-only' http://127.0.0.1:8765/session
+          curl -fsS -H 'Origin: http://127.0.0.1:8765' -c "$RUNNER_TEMP/bye-cookie" --data 'username=test&password=temporary-test-only' http://127.0.0.1:8765/session
           curl -fsS -b "$RUNNER_TEMP/bye-cookie" http://127.0.0.1:8765/deck | python -c "import json,sys; body=sys.stdin.read(); assert json.loads(body)['connected'] and 'ci-only' not in body"
       - if: always()
         run: docker compose down
