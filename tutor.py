@@ -37,7 +37,7 @@ def context(note, original):
                 excerpt=body[start:start+650])
 
 
-def generate(data, library=None):
+def generate(data, library=None, *, extra_context=True):
     words = data['words']
     if not isinstance(words,list) or not 1 <= len(words) <= 10:
         raise ValueError()
@@ -48,7 +48,7 @@ def generate(data, library=None):
     targets = []
     extra = 0
     for word in words:
-        original = field(word,'original',300)
+        original = field(word,'original',300) if word.get('original') else ''
         target = dict(original=original)
         if word.get('Mandarin'):
             target.update(word=field(word,'Mandarin',60),meaning=field(word,'Meaning',300))
@@ -58,7 +58,7 @@ def generate(data, library=None):
             note = next((n for n in available.get(source['kind'],[]) if n['id']==source['id']),None)
             if note is None:
                 raise chatgpt.Problem('Study material changed. Reload the library.')
-        elif kinds:
+        elif extra_context and kinds:
             # Give vocabulary cards extra context even for pages without aligned examples.
             kind = kinds[extra % len(kinds)]
             extra += 1
@@ -75,7 +75,8 @@ def generate(data, library=None):
         raise ValueError()
     result = chatgpt.ask(data['model'], """
 Create one new short, idiomatic spoken Mandarin sentence per target, in order.
-Change the scenario. Preserve the grammar pattern or corrected usage taught by the original.
+When an original exists, change the scenario while preserving its grammar or corrected usage.
+Otherwise create an example directly from the supplied Notion word or note.
 Where word is supplied, use that exact word in the given sense. Prefer familiar vocabulary
 from the provided list, simple everyday language and the difficulty of the original.
 For each target with material, apply one specific grammar rule, usage or lesson point from

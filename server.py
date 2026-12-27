@@ -5,6 +5,7 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit
 import chatgpt
 import tutor
+import exercises
 import notes
 import threading
 import getpass
@@ -23,6 +24,7 @@ SOURCE = os.getenv('NOTION_DATA_SOURCE_ID') or (
     SOURCE_FILE.read_text().strip() if SOURCE_FILE.is_file() else '')
 PRIVATE = DATA / '.private'
 SYNC_LOCK = threading.Lock()
+CACHE_STATE = 'idle'
 
 
 def note_source(kind, variable):
@@ -113,9 +115,53 @@ def refresh_all():
     return failed
 
 
+def vocabulary():
+    return json.loads(CACHE.read_text()) if CACHE.is_file() else []
+
+
+def build_exercises(rows, library, model):
+    global CACHE_STATE
+    try:
+        if not model:
+            model = chatgpt.models()[0]['id']
+        complete = exercises.fill(PRIVATE,rows,library,model)
+        CACHE_STATE = 'ready' if complete else 'partial'
+    except (chatgpt.Problem, OSError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+        CACHE_STATE = 'failed'
+    finally:
+        SYNC_LOCK.release()
+
+
+def sync_library(model):
+    """Transfer the refresh lock to the worker until its last batch is saved."""
+    global CACHE_STATE
+    worker_started = False
+    try:
+        failed = refresh_all()
+        CACHE_STATE = 'idle'
+        rows = vocabulary()
+        library = {kind:notes.read(PRIVATE,kind) for kind in SOURCES}
+        seeds = exercises.targets(rows,library)
+        saved = exercises.read(PRIVATE,seeds)
+        if (PRIVATE/'exercises.json').exists():
+            notes.write(PRIVATE,'exercises',dict(sentences=saved))
+        if model is not None and len(saved) < len(seeds) and chatgpt.account().get('access'):
+            CACHE_STATE = 'building'
+            threading.Thread(target=build_exercises,args=(rows,library,model),daemon=True).start()
+            worker_started = True
+        return failed
+    finally:
+        if not worker_started:
+            SYNC_LOCK.release()
+
+
 def generate_round(data):
     library = {kind:notes.read(PRIVATE,kind) for kind in SOURCES}
-    return tutor.generate(data,library)
+    rows = vocabulary()
+    if not rows and not any(n.get('body') and not n.get('empty')
+                            for pages in library.values() for n in pages):
+        raise chatgpt.Problem('Refresh your Notion library before generating exercises.')
+    return tutor.generate({**data, 'vocabulary':[r['Mandarin'] for r in rows[:300]]},library)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -192,12 +238,15 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ASSETS:
             name, mime = ASSETS[self.path]
             return self.send((ROOT / 'public' / name).read_bytes(), mime)
-        if self.path == '/deck':
-            sample = not CACHE.is_file()
-            rows = json.loads(((ROOT / 'sample.json') if sample else CACHE).read_text())
+        if self.path in ('/deck','/exercises'):
+            state = CACHE_STATE
+            rows = vocabulary()
             library = {kind:notes.read(PRIVATE,kind) for kind in SOURCES}
+            cache = dict(state=state, **exercises.snapshot(PRIVATE,rows,library))
+            if self.path == '/exercises':
+                return self.send(json.dumps(cache).encode())
             enabled = bool(TOKEN and (SOURCE or any(SOURCES.values())))
-            return self.send(json.dumps(dict(rows=rows, sample=sample, connected=enabled,
+            return self.send(json.dumps(dict(rows=rows, cache=cache, connected=enabled,
                 library=library,ai=bool(chatgpt.account().get('access')))).encode())
         self.send_error(404)
 
@@ -249,10 +298,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         if not SYNC_LOCK.acquire(blocking=False):
             return self.send(b'{"error":"Already refreshing"}',status=409)
-        try:
-            failed = refresh_all()
-        finally:
-            SYNC_LOCK.release()
+        failed = sync_library(self.headers.get('X-Exercise-Model'))
         self.send(json.dumps({'failed':failed}).encode())
 
 

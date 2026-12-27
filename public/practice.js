@@ -58,7 +58,7 @@ function noteCards(library, phrases) {
   return cards;
 }
 
-function practicePool(rows, library, phrases) {
+function practicePool(rows, library, phrases, cached = []) {
   const pool = rows.map(r => ({...r,sentence:parseExample(r.example || '')}))
     .filter(r => !phrases || r.sentence);
   const identity = card => normalize(phrases ? card.sentence.zh : card.Mandarin);
@@ -74,7 +74,28 @@ function practicePool(rows, library, phrases) {
       seen.set(key,card);
     }
   }
+  if (phrases) {
+    for (const card of cached) {
+      const key = identity(card);
+      if (!seen.has(key)) {
+        seen.set(key,card);
+        pool.push({...card,cached:true});
+      }
+    }
+  }
   return pool;
+}
+
+// Unstructured notes and words without examples can still seed an AI round.
+function generationPool(rows, library) {
+  const targets = rows.map(({Mandarin,Meaning}) => ({Mandarin,Meaning}));
+  for (const kind of ['grammar','lessons']) {
+    for (const note of library[kind] || []) {
+      if (!note.empty && note.body?.trim())
+        targets.push({source:{kind,id:note.id,title:note.title}});
+    }
+  }
+  return targets;
 }
 
 function mixSources(cards) {
@@ -123,5 +144,5 @@ function planRound(shuffled, schedule, now) {
 }
 
 if (typeof module !== 'undefined') module.exports = {
-  parseExample, matches, mandarinVoices, reviewKey, nextReview, planRound, noteCards, mixSources, practicePool
+  parseExample, matches, mandarinVoices, reviewKey, nextReview, planRound, noteCards, mixSources, practicePool, generationPool
 };

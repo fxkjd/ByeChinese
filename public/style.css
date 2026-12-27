@@ -126,3 +126,12 @@ summary{overflow-wrap:anywhere}
 .signin p:empty{display:none}
 #endSession{display:inline;padding:0}
 #endSession button{color:var(--muted);font-size:13px}
+
+#empty{padding:42px 24px}
+#empty h2{margin:0}
+#empty p{color:var(--muted);max-width:420px;margin:12px auto 24px}
+#openLibrary{background:var(--red);color:white}
+#createRound{color:#285642;background:#e6eee6}
+#cacheOption{display:block;font-size:14px;cursor:pointer}
+#cacheOnSync:not(:checked) + #cacheEstimate{display:none}
+#cacheStatus,#cacheEstimate{font-size:13px;color:#625f58}

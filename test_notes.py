@@ -74,3 +74,19 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(result[1]['sourceTitle'],'Lesson')
         targets = ask.call_args.args[2]['targets']
         self.assertEqual([t['material']['title'] for t in targets],['Preference','Lesson'])
+
+    @patch.object(tutor.chatgpt,'ask')
+    def test_empty_library_never_calls_model(self,ask):
+        with tempfile.TemporaryDirectory() as folder, patch.object(server,'PRIVATE',Path(folder)), \
+                patch.object(server,'CACHE',Path(folder)/'vocabulary.json'):
+            with self.assertRaises(tutor.chatgpt.Problem):
+                server.generate_round(dict(model='test',words=[]))
+        ask.assert_not_called()
+
+    @patch.object(tutor.chatgpt,'ask')
+    def test_generation_from_untranslated_notes(self,ask):
+        lesson = dict(id='one',title='Lesson',body='喝茶')
+        data = dict(model='test',words=[dict(source=dict(kind='lessons',id='one'))])
+        ask.return_value = dict(sentences=[dict(zh='你喝茶吗？',py='Nǐ hē chá ma?',
+            en='Do you drink tea?',focus='Tea',evidence='喝茶')])
+        self.assertEqual(tutor.generate(data,dict(lessons=[lesson]))[0]['sourceTitle'],'Lesson')

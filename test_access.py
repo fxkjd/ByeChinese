@@ -43,7 +43,7 @@ class AccessTests(unittest.TestCase):
     def test_locked(self):
         self.assertIn(b'Locked',self.visit('/')[2])
         self.assertEqual(self.visit('/healthz')[0],200)
-        for path in ['/deck','/app.js','/practice.js','/auth/callback?state=test']:
+        for path in ['/deck','/exercises','/app.js','/practice.js','/auth/callback?state=test']:
             self.assertEqual(self.visit(path)[0],401)
         for path in ['/login','/logout','/refresh','/grade','/generate','/models']:
             self.assertEqual(self.visit(path,data='')[0],401)
@@ -61,7 +61,9 @@ class AccessTests(unittest.TestCase):
         self.assertIn('HttpOnly',header)
         self.assertIn('SameSite=Lax',header)
         cookie = header.split(';')[0]
-        self.assertTrue(json.loads(self.visit('/deck',cookie)[2])['sample'])
+        deck = json.loads(self.visit('/deck',cookie)[2])
+        self.assertEqual(deck['rows'], [])
+        self.assertEqual(deck['library'], {'grammar': [], 'lessons': []})
         self.assertEqual(self.visit('/session/end',cookie,data='')[0],303)
         self.assertEqual(self.visit('/deck',cookie)[0],401)
         cookie = self.visit('/session',data=data)[1].split(';')[0]

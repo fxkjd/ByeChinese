@@ -20,16 +20,17 @@ jobs:
       - run: node --check public/app.js && node --test test_practice.js
       - run: docker compose config --quiet
       - run: docker compose up --build --wait --wait-timeout 120
-      - name: Check health, demo data and persistent storage
+      - name: Check health, empty library and persistent storage
         run: |
           curl -fsS http://127.0.0.1:8765/healthz
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/deck)" = 401
           printf '%s\n' 'temporary-test-only' | docker compose exec -T byechinese python access.py test --stdin
           curl -fsS -H 'Origin: http://127.0.0.1:8765' -c "$RUNNER_TEMP/bye-cookie" --data 'username=test&password=temporary-test-only' http://127.0.0.1:8765/session
-          curl -fsS -b "$RUNNER_TEMP/bye-cookie" http://127.0.0.1:8765/deck | python -c "import json,sys; d=json.load(sys.stdin); assert d['sample'] and len(d['rows'])==10 and not d['ai']"
+          curl -fsS -b "$RUNNER_TEMP/bye-cookie" http://127.0.0.1:8765/deck | python -c "import json,sys; d=json.load(sys.stdin); assert not d['rows'] and not any(d['library'].values()) and not d['ai'] and not d['cache']['cards']"
           docker compose exec -T byechinese python -c "import chatgpt,os; assert os.getuid()!=0; chatgpt.begin(8765)"
+          docker compose exec -T byechinese python -c "import server,notes; notes.write(server.PRIVATE,'exercises',{'sentences':{}})"
           docker compose up --force-recreate --wait --wait-timeout 120
-          docker compose exec -T byechinese python -c "import chatgpt; assert chatgpt.account()['host']"
+          docker compose exec -T byechinese python -c "import chatgpt,server,notes; assert chatgpt.account()['host']; assert notes.read(server.PRIVATE,'exercises') == {'sentences':{}}"
       - name: Verify mounted Notion token using a local fixture
         run: |
           mkdir -m 700 secrets

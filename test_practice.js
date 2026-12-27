@@ -58,3 +58,25 @@ test('due reviews stay first and new cards rotate across sources',()=>{
   cards[3].source={kind:'lessons'};
   assert.deepEqual(planRound(cards,{e:{due:1}},2).map(c=>c.key),['e','a','c','d','b']);
 });
+const {generationPool} = require('./public/practice');
+test('an empty Notion library never offers built-in cards or AI targets',()=>{
+  const empty = {grammar:[],lessons:[{empty:true,body:'Unused template'}]};
+  assert.deepEqual(practicePool([],empty,false),[]);
+  assert.deepEqual(practicePool([],empty,true),[]);
+  assert.deepEqual(generationPool([],empty),[]);
+});
+test('untranslated Notion material can seed new exercises without an example',()=>{
+  const rows = [{Mandarin:'茶',Meaning:'tea'}];
+  const notes = {grammar:[{id:'one',title:'Aspect',body:'Verb + 了'}]};
+  assert.deepEqual(practicePool(rows,notes,true),[]);
+  assert.equal(generationPool(rows,notes).length,2);
+});
+test('cached sentences join phrase and listening rounds without changing words or review keys',()=>{
+  const {practicePool,reviewKey} = require('./public/practice');
+  const card = {source:{kind:'grammar',id:'g'},sentence:{zh:'我喝了茶。',py:'Wǒ hē le chá.',en:'I drank tea.'}};
+  const pool = practicePool([], {grammar:[],lessons:[]}, true, [card,card]);
+  assert.equal(pool.length,1);
+  assert.ok(pool[0].cached);
+  assert.equal(reviewKey(pool[0],true,false,false),reviewKey(card,true,false,false));
+  assert.equal(practicePool([], {grammar:[],lessons:[]}, false, [card]).length,0);
+});

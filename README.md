@@ -1,6 +1,6 @@
 # ByeChinese
 
-A single-user Mandarin practice app for your own vocabulary. Try ten sample cards immediately. Connect a Notion data source to study your own material or use optional ChatGPT feedback.
+A single-user Mandarin practice app for your own vocabulary. Practice with material synced from Notion and optional ChatGPT exercises based on those notes.
 
 - Translate words and phrases between English and Mandarin in either direction.
 - Listen to a Mandarin sentence at normal speed or 0.75×, then type the English translation.
@@ -15,7 +15,7 @@ docker compose up -d --build --wait
 docker compose exec byechinese python access.py owner
 ```
 
-Open [ByeChinese](http://127.0.0.1:8765). Create one private login before practicing. The sample deck requires no external accounts. For a remote machine, follow the [VPS deployment guide](DEPLOY.md).
+Open [ByeChinese](http://127.0.0.1:8765). Create one private login before practicing. Configure Notion and use **Library → Refresh from Notion** to populate the empty library. For a remote machine, follow the [VPS deployment guide](DEPLOY.md).
 
 Replace `owner` with your username. The terminal prompts twice for a password of at least 15 characters. Run the same command to change credentials and revoke existing sessions. There is no public registration or default password. Credentials are stored as a salted scrypt hash in the private data volume.
 
@@ -37,17 +37,21 @@ python server.py
 
 ## Bring your own vocabulary
 
-You can copy [sample.json](sample.json) to `vocabulary.json` in the data directory and edit it. Each card needs Mandarin, Meaning, Pinyin and example. Separate English synonyms with semicolons. Use a Chinese sentence followed by optional pinyin, a spaced hyphen and an English translation. Only parseable examples appear in sentence practice.
+New installations start empty. Practice cards are built from cached Notion vocabulary, grammar and lesson content. You can continue studying the last successful sync without a connection. Separate English synonyms with semicolons. For an example, use a Chinese sentence followed by optional pinyin, a spaced hyphen and an English translation. If no translated examples are available, **Generate sentences** in Phrases or Listening can build a round directly from synced words and notes.
 
 For Notion, create a [read-only internal connection](https://developers.notion.com/guides/connections-and-tokens/internal-connections) and grant access to your vocabulary database. Use its [data source ID](https://developers.notion.com/reference/retrieve-a-database), which can differ from the database ID. Required properties are **Mandarin** (title), **Meaning**, **Pinyin** and **Example sentence** (rich text).
 
-For Docker, choose [an environment variable, a mounted token file or GitHub Actions](DEPLOY.md#3-optional-notion-refresh). In development, set `NOTION_DATA_SOURCE_ID` in your environment and start with `python server.py --notion` for a hidden token prompt. Use **Library → Refresh from Notion** to replace the local deck. Refresh is manual and read-only in Notion. Back up any hand-edited deck first.
+For Docker, choose [an environment variable, a mounted token file or GitHub Actions](DEPLOY.md#3-populate-the-library-from-notion). In development, set `NOTION_DATA_SOURCE_ID` in your environment and start with `python server.py --notion` for a hidden token prompt. Use **Library → Refresh from Notion** to replace the local deck. Refresh is manual and read-only in Notion.
 
 ## Optional AI practice
 
 Choose **AI practice → Continue with ChatGPT** to authorize [ChatGPT plan usage](https://developers.openai.com/siwc/token-sharing-open-source) on an eligible account. Check [usage and limits](https://chatgpt.com/settings/usage). One account is shared by the entire installation.
 
-Exact matches and reveals are local. When enabled, AI evaluation sends the prompt, reference, mode, direction and your non-matching answer to OpenAI. You can override an assessment before advancing. **Generate sentences** in Phrases or Listening sends the round's targets, references, up to 300 vocabulary words, and short excerpts from relevant notes (up to 650 characters of body text plus the title and takeaway per card). Enable automatic generation in ChatGPT settings to request variations each time a new phrase or listening round starts during this visit. Choosing the original examples while waiting does not reverse a request already sent. Generated examples last for that round and retries. Progress stays with the original cards. AI feedback can be wrong.
+With ChatGPT connected, **Library → Refresh from Notion** prepares sentences in the background by default. Uncheck **Generate missing exercises** before refreshing to skip generation. The first run requests one sentence per eligible word, grammar page and lesson, in batches of up to ten. This uses your selected model and ChatGPT usage. Each request sends the targets, up to 300 vocabulary words and short excerpts for note targets.
+
+Phrases and Listening mix saved sentences with Notion examples, including when ChatGPT is disconnected. Starting a round makes no generation request. Progress appears in Library. Each completed batch is saved in `.private/exercises.json` in the data directory. Refreshing reuses unchanged targets, removes obsolete ones and retries missing sentences. If the server stops during generation, refresh again to resume.
+
+Exact matches and reveals are local. When enabled, AI evaluation sends the prompt, reference, mode, direction and your non-matching answer to OpenAI. You can override an assessment before advancing. **Generate sentences** in Phrases or Listening sends the round's targets, references, up to 300 vocabulary words, and short excerpts from relevant notes (up to 650 characters of body text plus the title and takeaway per card). Use this button for an extra, on-demand variation. Choosing the original examples while waiting does not reverse a request already sent. Manual variations last for that round and retries. Progress stays with the original cards. AI feedback can be wrong.
 
 ## Progress and privacy
 

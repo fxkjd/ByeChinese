@@ -22,6 +22,12 @@
 </div>
 <div class="progress"><span id="counter"></span><div id="steps"></div><button id="restart" title="New session" aria-label="New session"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></div>
 <article>
+<div id="empty" hidden>
+<h2 id="emptyTitle"></h2>
+<p id="emptyHint"></p>
+<button id="openLibrary">Open Library</button>
+<button id="createRound" hidden>Generate sentences</button>
+</div>
 <div id="preparing" hidden><p role="status">Creating examples from your study material…</p><button id="useOriginal">Use original examples</button></div>
 <div class="scene">
 <div id="instruction"></div>
@@ -47,7 +53,8 @@
 </article>
 <footer><span id="source"></span><span id="mix"></span><form method="post" id="endSession" action="/session/end"><button>Sign out</button></form><span id="keys">Press <kbd>Enter ↵</kbd> to check</span></footer>
 </section>
-<section id="catalog" hidden><h2>Library</h2><p id="status"></p><button id="sync">Refresh from Notion</button><div class="switch" id="sections">
+<section id="catalog" hidden><h2>Library</h2><p id="status"></p><label id="cacheOption" hidden><input id="cacheOnSync" type="checkbox" checked> Generate missing exercises with ChatGPT during refresh (uses your plan) <span id="cacheEstimate"></span></label>
+<p id="cacheStatus" role="status"></p><button id="sync">Refresh from Notion</button><div class="switch" id="sections">
 <button data-section="words" class="selected">Vocabulary</button>
 <button data-section="grammar">Grammar</button>
 <button data-section="lessons">Lessons</button>
@@ -57,12 +64,11 @@
 <dialog><h2 id="title"></h2><p id="message"></p><button id="cancel">Cancel</button><button id="confirm">Continue</button></dialog>
 <dialog id="settings">
 <h2>AI practice</h2>
-<p>Use your ChatGPT plan or credits for new sentences and feedback. Generation sends the round’s examples, short grammar and lesson excerpts, and familiar words to OpenAI. Grading sends individual answers and references.</p>
+<p>Use your ChatGPT plan or credits for new sentences and feedback. Generation during Notion refresh or manual practice sends study targets, short grammar and lesson excerpts, and familiar words to OpenAI. Grading sends individual answers and references.</p>
 <form id="login" action="/login" method="post"><button>Continue with ChatGPT</button></form>
 <div id="connected" hidden>
 <label>Model <select id="model"></select></label>
 <label><input id="evaluate" type="checkbox" checked> Check answers that differ from the reference</label>
-<label><input id="autoGenerate" type="checkbox"> Generate fresh examples automatically for new phrase and listening rounds</label>
 <p id="aiError" role="status"></p>
 <button id="logout">Disconnect ChatGPT</button>
 </div>

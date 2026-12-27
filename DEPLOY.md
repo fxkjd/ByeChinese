@@ -39,7 +39,7 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in the browser on that compu
 
 For optional AI features, start sign-in through the tunnel. Keep the exact address and port so the OAuth loopback callback reaches the same server. This creates a separate installation identity inside the volume. Let the VPS own its token refreshes. Do not copy a running desktop session into the volume. See [OpenAI's self-hosted VM guidance](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms).
 
-## 3. Optional Notion refresh
+## 3. Populate the library from Notion
 
 Follow the [schema instructions](README.md#bring-your-own-vocabulary). In the VPS checkout, set the source IDs you use in a private `.env` file. The same read-only connection must have access to those sources. Choose one token option below.
 
@@ -93,7 +93,7 @@ This example assumes the job has already configured SSH authentication, pinned t
 
 Repeat this injection on each deployment or recreation. Running Compose again without the variable can clear the token. Container restarts retain the existing configuration. The included checks workflow uses no production credentials.
 
-Docker administrators can inspect container environments. Avoid sharing expanded Compose output, printing secrets or enabling shell tracing. Choose **Library → Refresh from Notion** after startup. The first successful vocabulary refresh replaces the demo. No Notion writes occur.
+Docker administrators can inspect container environments. Avoid sharing expanded Compose output, printing secrets or enabling shell tracing. Choose **Library → Refresh from Notion** after startup. The library stays empty until you sync Notion or restore a previous Notion cache. No Notion writes occur.
 
 ## Maintenance
 
@@ -107,7 +107,7 @@ docker compose cp byechinese:/data/vocabulary.json ~/byechinese-backup.json
 chmod 600 ~/byechinese-backup.json
 ```
 
-To import a trusted deck, first verify its JSON and save the old deck. Run the following in the VPS checkout, with the input file outside Git. This replaces any existing deck.
+To restore a trusted Notion backup, first verify its JSON and save the old deck. Run the following in the VPS checkout, with the input file outside Git. This replaces any existing deck.
 
 ```sh
 docker compose exec -T byechinese python -c 'import json,os,sys,tempfile; rows=json.load(sys.stdin); assert isinstance(rows,list) and rows and all(all(isinstance(r[k],str) for k in ("Mandarin","Meaning","Pinyin","example")) for r in rows); f=tempfile.NamedTemporaryFile(mode="w",dir="/data",delete=False); json.dump(rows,f); f.close(); os.replace(f.name,"/data/vocabulary.json")' < ~/byechinese-backup.json
