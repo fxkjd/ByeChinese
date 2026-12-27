@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · ByeChinese</title>
+<link rel="stylesheet" href="/style.css">
+<main class="signin">
+<article>
+<div class="landscape"><strong><svg width="37" height="37" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#c64731"/><path d="M7 11 24 20 34 8 28 26 18 23 14 31 14 22Z" fill="#fff9ed"/><path d="M14 22 24 20 14 31Z" fill="#f3a18a"/></svg>ByeChinese</strong></div>
+<form action="/session" method="post">
+<h2>Sign in to practice</h2>
+<p role="alert">{{message}}</p>
+<label>Username<input name="username" autocomplete="username" required maxlength="80"></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+<button type="submit">Sign in</button>
+</form>
+</article>
+</main>
+</html>

@@ -1,5 +1,6 @@
 """Private single-user practice server. Only public assets and study fields are served."""
 import argparse
+import access
 from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit
 import chatgpt
@@ -50,6 +51,8 @@ def notion_token():
 TOKEN = notion_token()
 BIND = os.getenv('BYECHINESE_BIND','127.0.0.1')
 PORT = int(os.getenv('PORT', '8765'))
+SESSIONS = access.Sessions()
+COOKIE = f'bye_session_{PORT}'
 ASSETS = {'/practice.js': ('practice.js', 'text/javascript'), '/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
           '/style.css': ('style.css', 'text/css'), '/hills.svg': ('hills.svg', 'image/svg+xml')}
 
@@ -120,9 +123,38 @@ class Handler(BaseHTTPRequestHandler):
         # Never log callback codes or state.
         self.log_message('%s %s %s', self.command, self.path.split('?')[0], code)
 
-    def redirect(self, target):
+    def session(self):
+        return access.cookie_token(self.headers.get('Cookie',''), COOKIE)
+
+    def signin(self, status=200):
+        messages = {401:'Username or password incorrect.', 429:'Too many attempts. Try again in a minute.'}
+        message = messages.get(status,'')
+        if not access.FILE.is_file():
+            message = 'Locked until the owner sets a password with access.py on the server.'
+        page = (ROOT / 'public/signin.html').read_text()
+        self.send(page.replace('{{message}}',message).encode(), 'text/html', status)
+
+    def authenticate(self):
+        try:
+            size = int(self.headers.get('Content-Length',0))
+            if not 0 < size <= 8192 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
+                return self.send_error(400)
+            fields = dict(parse_qsl(self.rfile.read(size).decode(), max_num_fields=2))
+            username, password = fields['username'], fields['password']
+        except (ValueError, KeyError):
+            return self.send_error(400)
+        status, token = SESSIONS.login(username,password)
+        if not token:
+            return self.signin(status)
+        SESSIONS.discard(self.session())
+        self.redirect('/',token)
+
+    def redirect(self, target, token=None):
         self.send_response(303)
         self.send_header('Location', target)
+        if token is not None:
+            age = access.TTL if token else 0
+            self.send_header('Set-Cookie', f'{COOKIE}={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax')
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.end_headers()
@@ -142,6 +174,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_host():
             return self.send_error(403)
+        if self.path not in ('/healthz','/style.css','/hills.svg') and not SESSIONS.valid(self.session()):
+            if self.path == '/':
+                return self.signin()
+            return self.send(b'{"error":"Sign in required"}', status=401)
         if urlsplit(self.path).path == '/auth/callback':
             try:
                 chatgpt.finish(dict(parse_qsl(urlsplit(self.path).query)))
@@ -149,6 +185,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 result = 'failed'
             return self.redirect('/#' + result)
+        if self.path == '/session':
+            return self.send(b'{}')
         if self.path == '/healthz':
             return self.send(b'{"ok":true}')
         if self.path in ASSETS:
@@ -196,6 +234,13 @@ class Handler(BaseHTTPRequestHandler):
         if not (self.valid_host()
                 and self.headers.get('Origin') == 'http://' + self.headers['Host']):
             return self.send_error(403)
+        if self.path == '/session':
+            return self.authenticate()
+        if self.path == '/session/end':
+            SESSIONS.discard(self.session())
+            return self.redirect('/', '')
+        if not SESSIONS.valid(self.session()):
+            return self.send(b'{"error":"Sign in required"}', status=401)
         if self.path == '/login':
             return self.redirect(chatgpt.begin(PORT))
         if self.path in ('/models','/grade','/generate','/logout'):

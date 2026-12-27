@@ -1,6 +1,6 @@
 # Run ByeChinese on a private VPS
 
-Use a single-user Linux VPS with SSH access, Git, [Docker Engine](https://docs.docker.com/engine/install/) 28+ and the Compose plugin. This deployment uses SSH authentication and a tunnel. No domain, public web port or TLS proxy is needed. The app has no separate visitor login. Anyone with access to the server's loopback interface or container network can use the connected account. Keep Docker's default bridge isolation and block public access to port 8765. See [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/).
+Use a single-user Linux VPS with SSH access, Git, [Docker Engine](https://docs.docker.com/engine/install/) 28+ and the Compose plugin. This deployment uses SSH authentication and a tunnel. No domain, public web port or TLS proxy is needed. ByeChinese also requires a single owner login. Keep using the SSH tunnel because the local HTTP server does not provide TLS. Keep Docker's default bridge isolation and block public access to port 8765. See [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/).
 
 ## 1. Start on the VPS
 
@@ -14,6 +14,18 @@ curl -fsS http://127.0.0.1:8765/healthz
 ```
 
 Expect a healthy service and `{"ok":true}`. The app runs as UID 10001 with a read-only root filesystem. The writable volume at `/data` holds private account credentials and the current vocabulary. Start only one instance per volume.
+
+### Create the owner login
+
+Once the container is running, choose your username and run this command on the VPS, replacing `owner`.
+
+```sh
+docker compose exec byechinese python access.py owner
+```
+
+Choose a unique passphrase of 15–256 characters at the hidden prompt. Until setup completes, private routes stay locked. Repeating the command replaces the owner credentials and invalidates prior sessions. The salt and scrypt hash persist in `/data/.private/owner.json`. Sessions expire after 12 hours or a server restart. Five failed attempts in one minute temporarily throttle the single account. For automated provisioning, `docker compose exec -T byechinese python access.py owner --stdin` reads one password line from a secret manager. Run it only for setup or rotation.
+
+Use **Sign out** in the practice footer to end this browser's session. **Disconnect ChatGPT** revokes the separate AI connection. Sign-out leaves local review history in the browser profile. Use a private browser profile on shared devices. The health endpoint and login page styling remain public.
 
 ## 2. Connect from your computer
 

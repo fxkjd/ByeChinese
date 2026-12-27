@@ -2,6 +2,7 @@
 !Dockerfile
 !requirements.txt
 !chatgpt.py
+!access.py
 !server.py
 !tutor.py
 !notes.py
@@ -10,6 +11,7 @@
 !public/
 public/**
 !public/index.html
+!public/signin.html
 !public/style.css
 !public/app.js
 !public/practice.js

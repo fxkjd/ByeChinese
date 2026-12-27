@@ -113,3 +113,16 @@ summary{overflow-wrap:anywhere}
 @media(max-width:390px){#sections button{font-size:12px}.noteBody{padding:12px}}
 #preparing{padding:60px 20px}
 #useOriginal{background:#e6eee6;color:#285642}
+.signin{max-width:415px;margin:clamp(20px,12vh,130px) auto}
+.signin .landscape{background:#fffdf6 url(/hills.svg) center bottom /cover no-repeat;height:154px;padding-top:32px}
+.signin strong{justify-content:center}
+.signin form{padding:24px 32px 32px;text-align:left}
+.signin h2{margin:0 0 20px;letter-spacing:-.7px}
+.signin label{display:block;font-weight:550;font-size:14px;margin-bottom:16px}
+.signin input{display:block;border:1px solid #cccac1;border-radius:10px;width:100%;margin-top:5px;font-weight:400;font-size:16px;padding:12px}
+.signin input:focus{outline:2px solid var(--red)}
+.signin button{width:100%;background:var(--red);color:white;padding:13px}
+.signin p{color:#a53627;font-size:14px}
+.signin p:empty{display:none}
+#endSession{display:inline;padding:0}
+#endSession button{color:var(--muted);font-size:13px}

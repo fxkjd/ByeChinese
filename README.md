@@ -12,11 +12,14 @@ Use Docker Engine 28 or newer with the Compose plugin. From the repository direc
 
 ```sh
 docker compose up -d --build --wait
+docker compose exec byechinese python access.py owner
 ```
 
-Open [ByeChinese](http://127.0.0.1:8765). No account or API key is needed for sample practice. For a remote machine, follow the [VPS deployment guide](DEPLOY.md).
+Open [ByeChinese](http://127.0.0.1:8765). Create one private login before practicing. The sample deck requires no external accounts. For a remote machine, follow the [VPS deployment guide](DEPLOY.md).
 
-**Keep this app private.** Every visitor can read the vocabulary and use the connected account. The default configuration publishes only on the host's loopback interface. Use a trusted, single-user host. Do not expose port 8765 publicly.
+Replace `owner` with your username. The terminal prompts twice for a password of at least 15 characters. Run the same command to change credentials and revoke existing sessions. There is no public registration or default password. Credentials are stored as a salted scrypt hash in the private data volume.
+
+**Keep this app private.** Every signed-in device can read the vocabulary and use the connected account. The default configuration publishes only on the host's loopback interface. Use a trusted, single-user host. Do not expose port 8765 publicly.
 
 ## Local development
 
@@ -28,6 +31,7 @@ python3 -m venv .venv
 python -m pip install -r requirements.txt
 python -m unittest
 node --test test_practice.js
+python access.py owner  # first run only
 python server.py
 ```
 

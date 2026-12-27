@@ -45,7 +45,7 @@
 </div>
 <div id="summary" hidden><h2 id="score"></h2><p id="details"></p><button id="retry">Review mistakes</button> <button id="again">New session</button></div>
 </article>
-<footer><span id="source"></span><span id="mix"></span><span id="keys">Press <kbd>Enter ↵</kbd> to check</span></footer>
+<footer><span id="source"></span><span id="mix"></span><form method="post" id="endSession" action="/session/end"><button>Sign out</button></form><span id="keys">Press <kbd>Enter ↵</kbd> to check</span></footer>
 </section>
 <section id="catalog" hidden><h2>Library</h2><p id="status"></p><button id="sync">Refresh from Notion</button><div class="switch" id="sections">
 <button data-section="words" class="selected">Vocabulary</button>
@@ -64,7 +64,7 @@
 <label><input id="evaluate" type="checkbox" checked> Check answers that differ from the reference</label>
 <label><input id="autoGenerate" type="checkbox"> Generate fresh examples automatically for new phrase and listening rounds</label>
 <p id="aiError" role="status"></p>
-<button id="logout">Sign out</button>
+<button id="logout">Disconnect ChatGPT</button>
 </div>
 <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">Manage usage</a>
 <button id="dismiss">Close</button>

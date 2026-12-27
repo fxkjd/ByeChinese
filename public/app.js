@@ -346,8 +346,30 @@ function showLibrary(open) {
 }
 $('library').onclick = ()=>showLibrary(true);
 $('practice').onclick = ()=>state !== 'idle' && showLibrary(false);
+async function authenticatedFetch(path, options) {
+  const response = await fetch(path, options);
+  if (response.status === 401) {
+    location.replace('/');
+    throw Error('Session expired');
+  }
+  return response;
+}
+function checkSession() {
+  if (!document.hidden) authenticatedFetch('/session').catch(() => {});
+}
+setInterval(checkSession, 60000);
+document.addEventListener('visibilitychange', checkSession);
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+const sessions = typeof BroadcastChannel === 'function' ? new BroadcastChannel('bye-session') : null;
+if (sessions) sessions.onmessage = () => location.reload();
+$('endSession').onsubmit = async event => {
+  event.preventDefault();
+  await authenticatedFetch('/session/end',{method:'POST'});
+  sessions?.postMessage('signed-out');
+  location.replace('/');
+};
 async function load() {
-  const response = await fetch('/deck');
+  const response = await authenticatedFetch('/deck');
   if(!response.ok) throw Error();
   const data = await response.json();
   sourceName = data.sample ? 'Sample' : 'Notion';
@@ -368,7 +390,7 @@ $('sync').onclick = ()=>change(async ()=>{
   $('sync').disabled = true;
   $('status').textContent = 'Refreshing Notion pages… This may take a minute.';
   try {
-    const response = await fetch('/refresh',{method:'POST'});
+    const response = await authenticatedFetch('/refresh',{method:'POST'});
     if (!response.ok) throw Error();
     const {failed = []} = await response.json();
     await load();
@@ -378,7 +400,7 @@ $('sync').onclick = ()=>change(async ()=>{
   finally { $('sync').disabled = false; }
 });
 async function request(path, data = {}) {
-  const response = await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
+  const response = await authenticatedFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(data),signal:AbortSignal.timeout(75000)});
   const result = await response.json();
   if (!response.ok) throw Error(result.error || 'Request failed');
