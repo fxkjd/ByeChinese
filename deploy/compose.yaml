@@ -1,0 +1,21 @@
+name: byechinese-production
+services:
+  byechinese:
+    image: ${BYECHINESE_IMAGE:-ghcr.io/fxkjd/byechinese:main}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"
+    env_file: ./app.env
+    environment:
+      BYECHINESE_PUBLIC_ORIGIN: https://byechinese.app
+    volumes:
+      - ./data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "3"

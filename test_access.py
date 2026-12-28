@@ -29,9 +29,9 @@ class AccessTests(unittest.TestCase):
         threading.Thread(target=http.serve_forever,args=(.01,),daemon=True).start()
         self.addCleanup(http.shutdown)
 
-    def visit(self, path, cookie='', data=None, origin=None):
+    def visit(self, path, cookie='', data=None, origin=None, host=None):
         client = HTTPConnection('127.0.0.1',self.port,timeout=5)
-        host = f'127.0.0.1:{server.PORT}'
+        host = host or f'127.0.0.1:{server.PORT}'
         headers = {'Host':host,'Cookie':cookie,'Origin':origin or 'http://'+host,
                    'Content-Type':'application/x-www-form-urlencoded'}
         client.request('GET' if data is None else 'POST',path,data,headers)
@@ -69,6 +69,27 @@ class AccessTests(unittest.TestCase):
         cookie = self.visit('/session',data=data)[1].split(';')[0]
         access.set_owner('owner','a different passphrase')
         self.assertEqual(self.visit('/deck',cookie)[0],401)
+
+    def test_public_login(self):
+        host = 'byechinese.app'
+        origin = 'https://' + host
+        with patch.object(server, 'PUBLIC_ORIGIN', ''):
+            self.assertEqual(self.visit('/healthz', host=host)[0], 403)
+        with patch.object(server, 'PUBLIC_ORIGIN', origin):
+            access.set_owner('owner', 'testing password here')
+            data = urlencode(dict(username='owner', password='testing password here'))
+            self.assertEqual(self.visit('/healthz', host='other.example')[0], 403)
+            for wrong in ['http://' + host, 'https://other.example', 'http://127.0.0.1:8765']:
+                self.assertEqual(self.visit('/session', data=data, host=host, origin=wrong)[0], 403)
+            status, header, _ = self.visit('/session', data=data, host=host, origin=origin)
+            self.assertEqual(status, 303)
+            self.assertIn('; Secure', header)
+            cookie = header.split(';')[0]
+            self.assertEqual(self.visit('/deck', cookie, host=host)[0], 200)
+            self.assertEqual(self.visit('/login', cookie, '', origin, host)[0], 403)
+            self.assertEqual(self.visit('/auth/callback', cookie, host=host)[0], 403)
+            self.assertIn('; Secure', self.visit('/session/end', cookie, '', origin, host)[1])
+            self.assertNotIn('; Secure', self.visit('/session', data=data)[1])
 
     def test_expiry_and_throttling(self):
         access.set_owner('owner','testing password here')

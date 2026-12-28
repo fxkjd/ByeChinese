@@ -8,3 +8,6 @@ data/
 secrets/
 dist/
 *.pyc
+deploy/app.env
+origin.key
+origin.pem

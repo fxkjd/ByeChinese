@@ -1,5 +1,5 @@
 name: Checks
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -41,5 +41,49 @@ jobs:
           docker compose exec -T byechinese python -c "import os,server; assert not os.getenv('NOTION_TOKEN') and server.TOKEN == 'ci-only'"
           curl -fsS -H 'Origin: http://127.0.0.1:8765' -c "$RUNNER_TEMP/bye-cookie" --data 'username=test&password=temporary-test-only' http://127.0.0.1:8765/session
           curl -fsS -b "$RUNNER_TEMP/bye-cookie" http://127.0.0.1:8765/deck | python -c "import json,sys; body=sys.stdin.read(); assert json.loads(body)['connected'] and 'ci-only' not in body"
+      - name: Test production Compose and nginx with the same image
+        run: |
+          docker tag "$(docker compose images -q byechinese)" byechinese:tested
+          docker compose down
+          bash deploy/smoke.sh
+      - name: Save tested release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save byechinese:tested | gzip > "$RUNNER_TEMP/byechinese.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: tested-image
+          path: ${{ runner.temp }}/byechinese.tar.gz
+          retention-days: 1
+          compression-level: 0
       - if: always()
         run: docker compose down
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    concurrency: byechinese-publish
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-image
+      - name: Publish tested image if still current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/fxkjd/byechinese
+        run: |
+          docker load -i byechinese.tar.gz
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded commit $GITHUB_SHA"
+            exit 0
+          fi
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag byechinese:tested "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker tag byechinese:tested "$IMAGE:main"
+          docker push "$IMAGE:main"

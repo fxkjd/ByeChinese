@@ -465,7 +465,9 @@ async function request(path, data = {}) {
 }
 async function configureAI(enabled) {
   connected = enabled;
-  $('login').hidden = enabled;
+  const remote = location.hostname === 'byechinese.app';
+  $('login').hidden = enabled || remote;
+  $('remoteLogin').hidden = enabled || !remote;
   $('connected').hidden = !enabled;
   $('model').replaceChildren();
   $('aiSettings').textContent = enabled ? '✦ ChatGPT settings' : '✦ AI practice';

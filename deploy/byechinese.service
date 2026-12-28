@@ -1,0 +1,11 @@
+[Unit]
+Description=Pull and apply the tested ByeChinese image
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/byechinese
+ExecStart=/bin/bash /srv/byechinese/update.sh
+TimeoutStartSec=10min

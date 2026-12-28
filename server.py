@@ -55,6 +55,9 @@ BIND = os.getenv('BYECHINESE_BIND','127.0.0.1')
 PORT = int(os.getenv('PORT', '8765'))
 SESSIONS = access.Sessions()
 COOKIE = f'bye_session_{PORT}'
+PUBLIC_ORIGIN = os.getenv('BYECHINESE_PUBLIC_ORIGIN', '')
+if PUBLIC_ORIGIN and PUBLIC_ORIGIN != 'https://byechinese.app':
+    raise SystemExit('BYECHINESE_PUBLIC_ORIGIN must be https://byechinese.app or unset')
 ASSETS = {'/practice.js': ('practice.js', 'text/javascript'), '/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
           '/style.css': ('style.css', 'text/css'), '/hills.svg': ('hills.svg', 'image/svg+xml')}
 
@@ -200,7 +203,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Location', target)
         if token is not None:
             age = access.TTL if token else 0
-            self.send_header('Set-Cookie', f'{COOKIE}={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax')
+            secure = '; Secure' if self.public_request() else ''
+            self.send_header('Set-Cookie', f'{COOKIE}={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax{secure}')
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.end_headers()
@@ -214,17 +218,29 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def valid_host(self):
-        return self.headers.get('Host') in (f'localhost:{PORT}', f'127.0.0.1:{PORT}')
+    def public_request(self):
+        return bool(PUBLIC_ORIGIN) and self.headers.get('Host') == PUBLIC_ORIGIN.removeprefix('https://')
+
+    def request_origin(self):
+        if len(self.headers.get_all('Host', [])) != 1:
+            return None
+        if self.public_request():
+            return PUBLIC_ORIGIN
+        host = self.headers['Host']
+        if host in (f'localhost:{PORT}', f'127.0.0.1:{PORT}'):
+            return 'http://' + host
+        return None
 
     def do_GET(self):
-        if not self.valid_host():
+        if not self.request_origin():
             return self.send_error(403)
         if self.path not in ('/healthz','/style.css','/hills.svg') and not SESSIONS.valid(self.session()):
             if self.path == '/':
                 return self.signin()
             return self.send(b'{"error":"Sign in required"}', status=401)
         if urlsplit(self.path).path == '/auth/callback':
+            if self.public_request():
+                return self.send_error(403)
             try:
                 chatgpt.finish(dict(parse_qsl(urlsplit(self.path).query)))
                 result = 'connected'
@@ -280,8 +296,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send(json.dumps(dict(error=message)).encode(), status=502)
 
     def do_POST(self):
-        if not (self.valid_host()
-                and self.headers.get('Origin') == 'http://' + self.headers['Host']):
+        origin = self.request_origin()
+        if not origin or self.headers.get_all('Origin') != [origin]:
             return self.send_error(403)
         if self.path == '/session':
             return self.authenticate()
@@ -291,6 +307,8 @@ class Handler(BaseHTTPRequestHandler):
         if not SESSIONS.valid(self.session()):
             return self.send(b'{"error":"Sign in required"}', status=401)
         if self.path == '/login':
+            if self.public_request():
+                return self.send_error(403)
             return self.redirect(chatgpt.begin(PORT))
         if self.path in ('/models','/grade','/generate','/logout'):
             return self.ai_request()

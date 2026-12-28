@@ -1,3 +1,5 @@
+For **byechinese.app** on the shared VPS, use the [production deployment guide](deploy/README.md). The steps below are for a separate, SSH-only installation.
+
 # Run ByeChinese on a private VPS
 
 Use a single-user Linux VPS with SSH access, Git, [Docker Engine](https://docs.docker.com/engine/install/) 28+ and the Compose plugin. This deployment uses SSH authentication and a tunnel. No domain, public web port or TLS proxy is needed. ByeChinese also requires a single owner login. Keep using the SSH tunnel because the local HTTP server does not provide TLS. Keep Docker's default bridge isolation and block public access to port 8765. See [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/).

@@ -15,7 +15,7 @@ docker compose up -d --build --wait
 docker compose exec byechinese python access.py owner
 ```
 
-Open [ByeChinese](http://127.0.0.1:8765). Create one private login before practicing. Configure Notion and use **Library → Refresh from Notion** to populate the empty library. For a remote machine, follow the [VPS deployment guide](DEPLOY.md).
+Open [ByeChinese](http://127.0.0.1:8765). Create one private login before practicing. Configure Notion and use **Library → Refresh from Notion** to populate the empty library. For **byechinese.app**, follow the [automated production deployment guide](deploy/README.md). For private SSH-only hosting, use the [tunnel guide](DEPLOY.md).
 
 Replace `owner` with your username. The terminal prompts twice for a password of at least 15 characters. Run the same command to change credentials and revoke existing sessions. There is no public registration or default password. Credentials are stored as a salted scrypt hash in the private data volume.
 
