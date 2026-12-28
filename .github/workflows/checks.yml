@@ -71,19 +71,35 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: tested-image
-      - name: Publish tested image if still current
+      - name: Load tested image
+        run: docker load -i byechinese.tar.gz
+      - name: Check main before publishing
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          IMAGE: ghcr.io/fxkjd/byechinese
         run: |
-          docker load -i byechinese.tar.gz
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           if [[ "$head" != "$GITHUB_SHA" ]]; then
             echo "Skipping superseded commit $GITHUB_SHA"
             exit 0
           fi
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag byechinese:tested "$IMAGE:$GITHUB_SHA"
-          docker push "$IMAGE:$GITHUB_SHA"
-          docker tag byechinese:tested "$IMAGE:main"
-          docker push "$IMAGE:main"
+          echo "current=true" >> "$GITHUB_OUTPUT"
+      - name: Authenticate to GHCR
+        if: steps.release.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish tested Linux amd64 image
+        if: steps.release.outputs.current == 'true'
+        env:
+          IMAGE: ghcr.io/fxkjd/byechinese
+        run: |
+          # Publish just the tested platform from the Docker archive.
+          for tag in "$GITHUB_SHA" main; do
+            docker tag byechinese:tested "$IMAGE:$tag"
+            if ! docker push --platform linux/amd64 "$IMAGE:$tag" 2>push-error; then
+              cat push-error >&2
+              echo "::error::GHCR push failed: $(tail -1 push-error)"
+              exit 1
+            fi
+          done
