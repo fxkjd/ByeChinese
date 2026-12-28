@@ -3,9 +3,6 @@
   const key = 'bye-analyses-v1';
   const phrase = $('phraseText'), question = $('question');
   let saved = [], active, busy = false, db, visible = 30;
-  function storageError() {
-    $('historyInfo').textContent = 'Could not save history. Check available browser storage before reloading.';
-  }
   function transaction(operation) {
     return new Promise((resolve,reject) => {
       const tx = db.transaction('analyses','readwrite');
@@ -14,12 +11,12 @@
       operation(tx.objectStore('analyses'));
     });
   }
-  async function restore() {
+  async function migrate() {
     let legacy = [];
     try {
       const entries = JSON.parse(localStorage.getItem(key) || '[]');
       if (Array.isArray(entries)) legacy = entries;
-    } catch { storageError(); }
+    } catch { /* Browser storage may be disabled. */ }
     try {
       db = await new Promise((resolve,reject) => {
         const open = indexedDB.open('bye-analyzer',1);
@@ -42,13 +39,24 @@
         read.onsuccess = () => resolve(read.result);
         read.onerror = () => reject(read.error);
       });
-      saved = entries.sort((a,b)=>b.date-a.date || b.id-a.id);
-      if (legacy.length) localStorage.removeItem(key);
+      if (!entries.length) return;
+      for (const entry of entries) {
+        const id = 'legacy-' + entry.date + '-' + entry.id;
+        await request('/analyses',{action:'add',id,entry});
+      }
+      localStorage.removeItem(key);
+      await transaction(store => entries.forEach(entry => store.delete(entry.id)));
+    } finally { db?.close(); }
+  }
+  async function restore() {
+    try { await migrate(); }
+    catch { $('historyInfo').textContent = 'Could not import older analyses. Reload to retry.'; }
+    try {
+      saved = (await readStudy('/analyses')).sort((a,b)=>b.date-a.date);
+      historyList();
     } catch {
-      if (!saved.length) saved = legacy;
-      storageError();
+      $('historyInfo').textContent = 'Could not load history. Reload to retry.';
     }
-    historyList();
   }
 
   function element(tag,text) {
@@ -87,22 +95,12 @@
   }
   async function save(entry) {
     try {
-      await transaction(store => {
-        if (entry.id === undefined) {
-          const add = store.add(entry);
-          add.onsuccess = () => { entry.id = add.result; };
-        } else {
-          // Include follow-ups added from other tabs since this page loaded.
-          const read = store.get(entry.id);
-          read.onsuccess = () => {
-            if (read.result) {
-              entry.turns = [...read.result.turns,entry.turns.at(-1)];
-            }
-            store.put(entry);
-          };
-        }
-      });
-    } catch { storageError(); }
+      const change = entry.id ? {action:'append',id:entry.id,turn:entry.turns.at(-1)} :
+        {action:'add',id:crypto.randomUUID(),entry};
+      Object.assign(entry,await request('/analyses',change));
+    } catch (error) {
+      $('historyInfo').textContent = 'Analysis not saved. ' + error.message;
+    }
     $('findPhrase').value = '';
     visible = 30;
   }
@@ -177,12 +175,11 @@
   $('phraseForm').onsubmit = $('questionForm').onsubmit = submit;
   $('findPhrase').oninput = () => { visible = 30; historyList(); };
   $('clearAnalyses').onclick = () => notice('Clear analysis history?',
-    'This removes all saved analyses and follow-ups from this browser.',async () => {
+    'This removes all saved analyses and follow-ups across all browsers.',async () => {
       try {
-        if (db) await transaction(store => store.clear());
-        localStorage.removeItem(key);
+        await request('/analyses',{action:'clear'});
       } catch {
-        $('historyInfo').textContent = 'Could not clear history. Check your browser storage settings.';
+        $('historyInfo').textContent = 'Could not clear history. Check your connection.';
         return;
       }
       saved = [];

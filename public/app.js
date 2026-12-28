@@ -11,11 +11,75 @@ let connected = false, revision = 0;
 const historyKey = 'bye-sessions-v1';
 
 const scheduleKey = 'bye-reviews-v1';
-let schedule = {};
-let persistent = true;
-try {
-  schedule = JSON.parse(localStorage.getItem(scheduleKey)) || {};
-} catch { persistent = false; }
+let schedule = {}, preferences = {}, version = 0;
+let pending = Promise.resolve(), saveFailed = false;
+
+async function readStudy(path) {
+  const response = await authenticatedFetch(path);
+  if (!response.ok) throw Error('Could not load saved data.');
+  return response.json();
+}
+
+async function restoreProgress() {
+  let migration;
+  try {
+    const cache = localStorage.getItem('bye-cache-sync');
+    const welcome = localStorage.getItem('bye-welcome');
+    const reviews = localStorage.getItem(scheduleKey), history = localStorage.getItem(historyKey);
+    if (cache || welcome || reviews || history) {
+      const source = localStorage.getItem('bye-import') || crypto.randomUUID();
+      localStorage.setItem('bye-import',source);
+      const settings = {};
+      if (cache) settings.cacheOnSync = cache !== 'off';
+      if (welcome) settings.welcome = true;
+      migration = {action:'import',source,settings,schedule:JSON.parse(reviews || '{}'),
+        scores:JSON.parse(history || '[]')};
+    }
+  } catch { $('saveStatus').textContent = 'Could not read older browser data.'; }
+  const data = migration ? await request('/progress',migration) : await readStudy('/progress');
+  if (migration) {
+    for (const key of [scheduleKey,historyKey,'bye-cache-sync','bye-welcome','bye-import'])
+      localStorage.removeItem(key);
+  }
+  ({schedule,version,settings:preferences} = data);
+  ({phrase = false,reverse = false,listening = false,previousDirection = false} = preferences);
+  for (const key of ['evaluate','cacheOnSync']) $(key).checked = preferences[key] ?? true;
+  return data.round;
+}
+
+function persist(change) {
+  if (saveFailed) return;
+  $('saveStatus').textContent = 'Saving…';
+  const task = pending.then(async () => {
+    if (saveFailed) return;
+    if (change.action !== 'settings') change.version = version;
+    const data = await request('/progress',change);
+    if (change.action !== 'settings') version = data.version;
+    if (pending === task) {
+      schedule = data.schedule;
+      $('saveStatus').textContent = '';
+    }
+  }).catch(error => {
+    saveFailed = true;
+    $('saveStatus').textContent = 'Progress not saved. ' + error.message + ' Reload before continuing.';
+    for (const control of $('study').querySelectorAll('button,input,select')) {
+      if (!control.closest('#endSession')) control.disabled = true;
+    }
+  });
+  pending = task;
+}
+
+function preference(name,value) {
+  preferences[name] = value;
+  persist({action:'settings',values:{[name]:value}});
+}
+
+function checkpoint(review = null) {
+  const mode = {phrase,reverse,listening,previousDirection};
+  const round = index < deck.length ? {deck,index,misses:[...misses],repeats,
+    source:$('source').textContent,mix:$('mix').textContent} : null;
+  persist({action:review ? 'review' : 'round',mode,round,...review});
+}
 
 function showSchedule() {
   const now = Date.now();
@@ -46,7 +110,7 @@ function shuffle(pool) {
     [pool[i],pool[j]] = [pool[j],pool[i]];
   }
 }
-function start(retry) {
+function start(retry, restoring = false) {
   stopAudio();
   repeats = 0;
   const pool = retry || practicePool(rows,library,phrase,cachedCards);
@@ -79,9 +143,10 @@ function start(retry) {
       phrase ? 'Generate sentences from your synced words and notes with ChatGPT, or add translated examples in Notion.' :
         'Try Phrases or Listening, or add vocabulary in Notion and refresh your Library.';
     $('createRound').hidden = !material || !phrase;
+    if (!restoring) checkpoint();
     return;
   }
-  shuffle(pool);
+  if (!restoring) shuffle(pool);
   for (const card of pool) card.key ??= reviewKey(card, phrase, reverse, listening);
   const unique = [...new Map(pool.map(card => [card.key,card])).values()];
   const now = Date.now();
@@ -98,6 +163,7 @@ function start(retry) {
   const generated = deck.filter(card => card.cached).length;
   if (!retry && generated) $('mix').textContent += ' · ' + generated + ' AI';
   render();
+  if (!restoring) checkpoint();
 }
 function progress() {
   $('counter').textContent = Math.min(index+1,deck.length) + ' / ' + deck.length;
@@ -199,17 +265,10 @@ $('next').onclick = () => {
   if(state !== 'review' || $('next').disabled) return;
   stopAudio();
   const key = deck[index].key;
-  try {
-    const saved = JSON.parse(localStorage.getItem(scheduleKey));
-    if (saved && persistent) schedule = saved;
-  } catch { persistent = false; }
   schedule[key] = nextReview(schedule[key], correct, Date.now());
-  try {
-    localStorage.setItem(scheduleKey,JSON.stringify(schedule));
-  } catch { persistent = false; }
-  if (!persistent) $('mix').textContent = 'Reviews saved in memory only';
   if(!correct) misses.push(deck[index]);
   if(++index < deck.length) {
+    checkpoint({key,correct});
     render();
     $('answer').focus({preventScroll:true});
     return;
@@ -219,19 +278,19 @@ $('next').onclick = () => {
   $('summary').hidden = false;
   $('score').textContent = (deck.length-misses.length) + ' / ' + deck.length + ' correct';
   $('details').textContent = misses.length ? misses.length + ' missed · Retry now or review in 10 minutes' : 'Perfect round!';
-  if (!persistent) $('details').textContent += ' · Reviews saved in memory only';
   $('retry').hidden = !misses.length;
   if (listening) $('details').textContent += ' · ' + repeats + ' extra plays';
   const line = [new Date().toLocaleDateString(), (listening?'Listening':phrase?'Phrases':'Vocabulary'),
     reverse?'EN → ZH':'ZH → EN',$('score').textContent + (listening ? ' · ' + repeats + ' extra plays' : '')].join(' · ');
-  try {
-    localStorage.setItem(historyKey,JSON.stringify([line,...practiceHistory()].slice(0,30)));
-  } catch { $('details').textContent += ' · History unavailable'; }
+  checkpoint({key,correct,score:line});
 };
-function practiceHistory() {
-  try { return JSON.parse(localStorage.getItem(historyKey)) || []; } catch { return []; }
-}
-$('history').onclick = () => notice('Practice history',practiceHistory().join('\n') || 'Complete a session to see your scores here.');
+$('history').onclick = async () => {
+  await pending;
+  try {
+    const {scores} = await readStudy('/progress');
+    notice('Practice history',scores.join('\n') || 'Complete a session to see your scores here.');
+  } catch { notice('Practice history','Could not load scores. Try again.'); }
+};
 $('retry').onclick = () => start([...misses]);
 $('again').onclick = () => start();
 $('restart').onclick = () => change(()=>start());
@@ -255,7 +314,7 @@ const synth = window.speechSynthesis;
 let utterance, watchdog;
 function updateVoices() {
   const selector = $('voice');
-  const selected = selector.value;
+  const selected = preferences.voice || selector.value;
   const voices = mandarinVoices(synth?.getVoices() || []);
   selector.replaceChildren(new Option('Browser · Auto','browser'),
     ...voices.map(v => new Option(v.name + (v.localService ? '' : ' (online)'), v.voiceURI)));
@@ -309,7 +368,7 @@ function play(rate) {
 }
 $('play').onclick = $('replay').onclick = () => play(1);
 $('slow').onclick = () => play(0.75);
-$('voice').onchange = () => { stopAudio(); $('audioStatus').textContent = ''; };
+$('voice').onchange = () => { preference('voice',$('voice').value); stopAudio(); $('audioStatus').textContent = ''; };
 window.addEventListener('pagehide',stopAudio);
 
 let library = {grammar:[], lessons:[]}, section = 'words';
@@ -387,15 +446,14 @@ const sessions = typeof BroadcastChannel === 'function' ? new BroadcastChannel('
 if (sessions) sessions.onmessage = () => location.reload();
 $('endSession').onsubmit = async event => {
   event.preventDefault();
+  await pending;
   await authenticatedFetch('/session/end',{method:'POST'});
   sessions?.postMessage('signed-out');
   location.replace('/');
 };
 let cachedCards = [], cacheTimer;
-try { $('cacheOnSync').checked = localStorage.getItem('bye-cache-sync') !== 'off'; } catch {}
-$('cacheOnSync').onchange = () => {
-  try { localStorage.setItem('bye-cache-sync',$('cacheOnSync').checked ? 'on' : 'off'); } catch {}
-};
+for (const key of ['cacheOnSync','evaluate']) $(key).onchange = () => preference(key,$(key).checked);
+$('model').onchange = () => preference('model',$('model').value);
 function updateCache(cache) {
   clearTimeout(cacheTimer);
   cacheTimer = null;
@@ -423,7 +481,7 @@ async function pollCache() {
     $('sync').disabled = false;
   }
 }
-async function load() {
+async function load(initial = false, round = null) {
   const response = await authenticatedFetch('/deck');
   if(!response.ok) throw Error();
   const data = await response.json();
@@ -439,7 +497,13 @@ async function load() {
   $('sync').hidden = !data.connected;
   $('status').textContent = canRefresh ? 'Refresh to load changes from Notion.' :
     'Configure the Notion token and source IDs on the server to enable refresh.';
-  start();
+  start(round?.deck,initial);
+  if (round) {
+    ({index,misses,repeats} = round);
+    $('source').textContent = round.source;
+    $('mix').textContent = round.mix;
+    render();
+  }
   list();
 }
 $('sync').onclick = ()=>change(async ()=>{
@@ -458,8 +522,10 @@ $('sync').onclick = ()=>change(async ()=>{
   finally { if (!cacheTimer) $('sync').disabled = false; }
 });
 async function request(path, data = {}) {
+  const body = JSON.stringify(data);
   const response = await authenticatedFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(data),signal:AbortSignal.timeout(75000)});
+    body,signal:AbortSignal.timeout(75000),
+    keepalive:(path === '/progress' || path === '/analyses') && new Blob([body]).size < 60000});
   const result = await response.json();
   if (!response.ok) throw Error(result.error || 'Request failed');
   return result;
@@ -481,6 +547,7 @@ async function configureAI(enabled) {
     if (!connected) return;
     if (!models.length) throw Error('No eligible models available.');
     $('model').replaceChildren(...models.map(m => new Option(m.name,m.id)));
+    if (models.some(m => m.id === preferences.model)) $('model').value = preferences.model;
     $('aiError').textContent = '';
   } catch (e) { $('aiError').textContent = e.message; }
 }
@@ -554,13 +621,14 @@ async function generateRound() {
     if (fresh) {
       const cards = round.flatMap((r,i)=>sentences[i] ? [{...r,sentence:sentences[i]}] : []);
       if (!cards.length) throw Error('No usable sentences were generated.');
-      start(cards);
+      start(cards,true);
       $('mix').textContent = 'New round';
     } else {
       deck = deck.map((r,i) => sentences[i] ? {...r,sentence:sentences[i]} : r);
       render();
     }
     $('source').textContent = 'ChatGPT · ' + sentences.filter(Boolean).length + ' new phrases';
+    checkpoint();
   } catch (e) {
     if (revision !== turn) return;
     if (fresh) start();
@@ -568,15 +636,17 @@ async function generateRound() {
     notice(fresh ? 'Could not generate sentences' : 'Original round kept',e.message);
   }
 }
-if (location.hash === '#connected') {
-  try {
-    if (!localStorage.getItem('bye-welcome')) {
-      notice('You’re using your ChatGPT plan','Eligible AI requests use your plan or credits. You can manage usage in ChatGPT settings.');
-      localStorage.setItem('bye-welcome','1');
-    }
-  } catch {}
-} else if (location.hash === '#failed') {
-  notice('Sign-in incomplete','Please try again and allow ChatGPT plan usage. Local exercises are still available.');
+async function initialize() {
+  $('study').inert = $('catalog').inert = true;
+  const round = await restoreProgress();
+  if (location.hash === '#connected' && !preferences.welcome) {
+    notice('You’re using your ChatGPT plan','Eligible AI requests use your plan or credits. You can manage usage in ChatGPT settings.');
+    preference('welcome',true);
+  } else if (location.hash === '#failed') {
+    notice('Sign-in incomplete','Please try again and allow ChatGPT plan usage. Local exercises are still available.');
+  }
+  if (location.hash) window.history.replaceState(null,'','/');
+  await load(true,round);
+  $('study').inert = $('catalog').inert = false;
 }
-if (location.hash) window.history.replaceState(null,'','/');
-load().catch(()=>notice('Could not load vocabulary','Check that server.py is running and reload this page.'));
+initialize().catch(()=>notice('Could not load study data','Check your server connection and reload this page.'));

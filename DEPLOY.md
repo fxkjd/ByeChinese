@@ -27,7 +27,7 @@ docker compose exec byechinese python access.py owner
 
 Choose a unique passphrase of 15–256 characters at the hidden prompt. Until setup completes, private routes stay locked. Repeating the command replaces the owner credentials and invalidates prior sessions. The salt and scrypt hash persist in `/data/.private/owner.json`. Sessions expire after 12 hours or a server restart. Five failed attempts in one minute temporarily throttle the single account. For automated provisioning, `docker compose exec -T byechinese python access.py owner --stdin` reads one password line from a secret manager. Run it only for setup or rotation.
 
-Use **Sign out** in the practice footer to end this browser's session. **Disconnect ChatGPT** revokes the separate AI connection. Sign-out leaves local review history in the browser profile. Use a private browser profile on shared devices. The health endpoint and login page styling remain public.
+Use **Sign out** in the practice footer to end this browser's session. **Disconnect ChatGPT** revokes the separate AI connection. Signing out keeps study progress and analyzer history in the persistent data volume. Use a private browser profile on shared devices. The health endpoint and login page styling remain public.
 
 ## 2. Connect from your computer
 
@@ -37,7 +37,7 @@ Stop any local ByeChinese process using port 8765. Replace USER and HOST with yo
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8765:127.0.0.1:8765 USER@HOST
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in the browser on that computer. Use the same forwarding addresses and ports with an SSH client on a phone. Browser history and schedules are device-specific.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in the browser on that computer. Use the same forwarding addresses and ports with an SSH client on a phone. Sign in on each device to share study history and schedules. See [Progress and privacy](README.md#progress-and-privacy) for migration details.
 
 For optional AI features, start sign-in through the tunnel. Keep the exact address and port so the OAuth loopback callback reaches the same server. This creates a separate installation identity inside the volume. Let the VPS own its token refreshes. Do not copy a running desktop session into the volume. See [OpenAI's self-hosted VM guidance](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms).
 

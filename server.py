@@ -1,6 +1,7 @@
 """Private single-user practice server. Only public assets and study fields are served."""
 import argparse
 import access
+import study
 from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit
 import chatgpt
@@ -248,6 +249,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 result = 'failed'
             return self.redirect('/#' + result)
+        if self.path in ('/progress', '/analyses'):
+            return self.study_request()
         if self.path == '/session':
             return self.send(b'{}')
         if self.path == '/healthz':
@@ -266,6 +269,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps(dict(rows=rows, cache=cache, connected=enabled,
                 library=library,ai=bool(chatgpt.account().get('access')))).encode())
         self.send_error(404)
+
+    def study_request(self):
+        try:
+            change = None
+            if self.command == 'POST':
+                size = int(self.headers.get('Content-Length', 0))
+                if not 0 < size <= 1048576 or self.headers.get_content_type() != 'application/json':
+                    return self.send_error(400)
+                change = json.loads(self.rfile.read(size))
+                if not isinstance(change, dict):
+                    return self.send_error(400)
+            result = study.access(PRIVATE, self.path[1:], change)
+        except study.Conflict:
+            return self.send(b'{"error":"Changed in another browser. Reload to continue."}', status=409)
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            return self.send(b'{"error":"Invalid study data"}', status=400)
+        except OSError:
+            return self.send(b'{"error":"Study storage unavailable"}', status=503)
+        self.send(json.dumps(result).encode())
 
     def ai_request(self):
         try:
@@ -309,6 +331,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.redirect('/', '')
         if not SESSIONS.valid(self.session()):
             return self.send(b'{"error":"Sign in required"}', status=401)
+        if self.path in ('/progress', '/analyses'):
+            return self.study_request()
         if self.path == '/login':
             if self.public_request():
                 return self.send_error(403)

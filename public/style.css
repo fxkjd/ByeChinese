@@ -159,3 +159,4 @@ summary{overflow-wrap:anywhere}
 nav{position:static;transform:none;width:100%;order:3;justify-content:center;height:48px;gap:6px}
 #pastAnalyses button{grid-template-columns:1fr}
 }
+#saveStatus:not(:empty){position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);z-index:5;max-width:90vw;padding:.5rem 1rem;border-radius:.6rem;background:#253e3b;color:white;pointer-events:none}

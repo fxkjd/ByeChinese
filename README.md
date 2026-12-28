@@ -47,7 +47,7 @@ For Docker, choose [an environment variable, a mounted token file or GitHub Acti
 
 Open **Analyzer** and enter a Mandarin sentence to check its wording or an English phrase to translate. You get the final Mandarin, tone-marked pinyin, meaning, vocabulary and grammar patterns. Ask follow-up questions below the explanation. The top field starts a separate analysis. No Notion connection is needed.
 
-New analyses and follow-ups use the selected ChatGPT model. Follow-ups include the current analysis and recent discussion. Search and reopen all saved analyses without another request. There is no entry limit. History uses browser storage (IndexedDB) and is subject to available space. Clearing site data removes it. History stays in this browser profile after sign-out and can be seen by anyone using the same profile with app access. Use **Clear history** to remove it.
+New analyses and follow-ups use the selected ChatGPT model. Follow-ups include the current analysis and recent discussion. Search and reopen all saved analyses without another request. There is no entry limit. Signed-in browsers share the analyzer history in `.private/analyses.json` on your server. **Clear history** removes the server copy for every device. Reload other open tabs to update their view.
 
 ## Optional AI practice
 
@@ -61,7 +61,11 @@ Exact matches and reveals are local. When enabled, AI evaluation sends the promp
 
 ## Progress and privacy
 
-Mistakes return after ten minutes or through immediate retry. Correct answers progress through 1, 3, 7, 14, 30 and 60 days. Each round prioritizes overdue cards, then unseen material. Your browser stores the schedule and last 30 scores per origin. These do not sync across devices. Browser speech may use an online provider.
+Mistakes return after ten minutes or through immediate retry. Correct answers progress through 1, 3, 7, 14, 30 and 60 days. Each round prioritizes overdue cards, then unseen material. The server keeps your schedule, last 30 scores, settings and current round in `.private/progress.json`. Wait for “Saving…” to disappear before switching devices. Sign in to the same server and open or reload the page to resume. **Next** saves the review and moves the checkpoint forward. Unsubmitted text and feedback before **Next** are temporary. If two tabs advance the same round, the first save wins and the other tab asks you to reload. Voice selection falls back to automatic when unavailable.
+
+After upgrading, open each old browser profile on its original URL once to import its reviews, scores, analyzer conversations and preferences. Start with your main browser. Existing server reviews and settings take priority over imported duplicates. Older scores fill remaining slots up to 30. Browser copies are removed after the server acknowledges the import. A browser that has never migrated can still import its old history after you clear the server copy.
+
+Include the private data directory in protected backups. Browser speech may use an online provider.
 
 Keep `.private/`, `.env`, the Docker data volume and `vocabulary.json` private. Never include these in issues or pull requests. Contributions should include a test and pass the checks above.
 
