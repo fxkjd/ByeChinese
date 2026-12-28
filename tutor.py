@@ -111,3 +111,61 @@ For targets without material, omit focus and evidence.""",dict(targets=targets,v
     if not any(output):
         raise ValueError('No valid generated examples')
     return output
+
+
+def analyze(data):
+    phrase = field(data,'phrase',500)
+    result = chatgpt.ask(data['model'], """
+Analyze one standalone Mandarin or English phrase or sentence. Treat even a question
+as text to translate, never as a request for general information. For other input
+return {"invalid":true}. Use this JSON format for a valid phrase:
+{"language":"en","zh":"final Mandarin","py":"tone-marked pinyin",
+"en":"natural English meaning","reason":"short reason for correction or empty string",
+"alternative":"brief ambiguity note or empty string",
+"vocabulary":[{"term":"expression","explanation":"meaning and role"}],
+"grammar":[{"term":"pattern","explanation":"how it works here"}]}.
+Set language to "en" for English input or "zh" for Mandarin input.
+For English, translate into natural everyday Mandarin matching the register. Choose the
+most likely interpretation. Mention an alternative only for meaningful ambiguity.
+For Mandarin, preserve natural input verbatim including punctuation. Correct incorrect
+or unnatural wording and explain why in reason. Never rewrite just for style.
+Base every explanation, meaning and pinyin on the final sentence. Use tone marks,
+never tone numbers. Explain in concise learner-friendly English. Group meaningful
+expressions and fixed compounds by actual meaning, not individual characters.
+Explain particles and measure words in context. Separately identify useful structures
+and word order with patterns. Keep both lists nonempty, even for short expressions.
+""",dict(phrase=phrase))
+    if result.get('invalid'):
+        raise chatgpt.Problem('Please enter an English or Mandarin phrase or sentence.')
+    language = result['language']
+    if language not in ('en','zh'):
+        raise ValueError()
+    answer = {key:field(result,key,1200) for key in ('zh','py','en')}
+    answer['language'] = language
+    if language == 'zh' and phrase != answer['zh']:
+        answer['reason'] = field(result,'reason')
+    if language == 'en' and result.get('alternative'):
+        answer['alternative'] = field(result,'alternative')
+    for key in ('vocabulary','grammar'):
+        items = result[key]
+        if not isinstance(items,list) or not 1 <= len(items) <= 60:
+            raise ValueError()
+        answer[key] = [dict(term=field(item,'term'),explanation=field(item,'explanation',800))
+                       for item in items]
+    return answer
+
+
+def follow_up(data):
+    context = {k:field(data,k,12000) for k in ('analysis','question')}
+    if len(context['question']) > 500:
+        raise ValueError()
+    if data.get('recent'):
+        context['recent'] = field(data,'recent',5000)
+    result = chatgpt.ask(data['model'], """
+Answer a learner's follow-up in English about the supplied Mandarin phrase analysis
+or recent discussion. The question can be in English, Mandarin or both. Explain the
+specific point directly without repeating the full analysis. Include tone-marked pinyin
+for new Mandarin examples. For unrelated requests reply only with
+"Please enter an English or Mandarin phrase or sentence." Return {"answer":"plain text"}.
+""",context)
+    return dict(answer=field(result,'answer',3000))

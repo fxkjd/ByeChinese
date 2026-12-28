@@ -135,3 +135,27 @@ summary{overflow-wrap:anywhere}
 #cacheOption{display:block;font-size:14px;cursor:pointer}
 #cacheOnSync:not(:checked) + #cacheEstimate{display:none}
 #cacheStatus,#cacheEstimate{font-size:13px;color:#625f58}
+
+/* Phrase analyzer */
+.analysisHeading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.analysisHeading h2{font:600 clamp(26px,5vw,38px) Georgia;margin:0}
+.analysisHeading button{color:#39715b;font-size:14px;padding:8px}
+#analysis>p,#analysis small,#questionStatus{color:var(--muted)}
+#analysis .entry{background:white}
+#analysis .entry button{background:var(--red);color:white;padding:11px 18px}
+#analysisCard{text-align:left;padding:clamp(16px,4vw,36px);overflow-wrap:anywhere;margin:20px 0}
+#analysisCard h3{margin:0 0 12px;font-size:clamp(23px,4vw,32px)}
+#analysisCard h4{color:#39715b;font-size:18px;border-top:1px solid var(--line);margin:22px 0 12px;padding-top:18px}
+#analysisCard p{margin:8px 0;line-height:1.7;white-space:pre-wrap}
+#discussion b{display:block;background:#f8f7f2;border-radius:12px;padding:12px 16px;margin-top:24px}
+#questionForm{margin-top:24px}
+#findPhrase{width:100%;margin-top:14px;background:white;border-radius:10px;border:1px solid var(--line);padding:12px}
+#findPhrase:focus{border-color:var(--red)}
+#pastAnalyses button{display:grid;grid-template-columns:1fr auto;width:100%;gap:4px 12px;text-align:left;border-bottom:1px solid var(--line);padding:15px 10px;overflow-wrap:anywhere}
+#pastAnalyses span{grid-column:1/-1;color:var(--muted);font-weight:400}
+#pastAnalyses .current{background:#e6eee6}
+@media(max-width:780px){
+.bar{height:auto;flex-wrap:wrap;padding-top:10px}
+nav{position:static;transform:none;width:100%;order:3;justify-content:center;height:48px;gap:6px}
+#pastAnalyses button{grid-template-columns:1fr}
+}

@@ -356,17 +356,18 @@ function list() {
   if(!items.length) $('list').textContent = 'No words found';
 }
 $('search').oninput = list;
-function showLibrary(open) {
-  if (open) { stopAudio(); $('audioStatus').textContent = ''; }
-  $('study').hidden = open;
-  $('catalog').hidden = !open;
-  $('practice').classList.toggle('selected',!open);
-  $('library').classList.toggle('selected',open);
-  if(open) list();
+function showPage(name) {
+  if (name !== 'practice') { stopAudio(); $('audioStatus').textContent = ''; }
+  for (const [tab,page] of Object.entries({practice:'study',library:'catalog',analyzer:'analysis'})) {
+    $(page).hidden = tab !== name;
+    $(tab).classList.toggle('selected',tab === name);
+  }
+  document.title = 'ByeChinese · ' + $(name).textContent;
+  if (name === 'library') list();
+  if (name === 'analyzer') $('phraseText').focus();
 }
-$('library').onclick = ()=>showLibrary(true);
-$('practice').onclick = ()=>showLibrary(false);
-$('openLibrary').onclick = ()=>showLibrary(true);
+for (const tab of ['practice','library','analyzer']) $(tab).onclick = () => showPage(tab);
+$('openLibrary').onclick = ()=>showPage('library');
 $('createRound').onclick = () => generateRound();
 async function authenticatedFetch(path, options) {
   const response = await fetch(path, options);

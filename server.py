@@ -58,7 +58,8 @@ COOKIE = f'bye_session_{PORT}'
 PUBLIC_ORIGIN = os.getenv('BYECHINESE_PUBLIC_ORIGIN', '')
 if PUBLIC_ORIGIN and PUBLIC_ORIGIN != 'https://byechinese.app':
     raise SystemExit('BYECHINESE_PUBLIC_ORIGIN must be https://byechinese.app or unset')
-ASSETS = {'/practice.js': ('practice.js', 'text/javascript'), '/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
+ASSETS = {'/analyzer.js': ('analyzer.js', 'text/javascript'),
+          '/practice.js': ('practice.js', 'text/javascript'), '/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
           '/style.css': ('style.css', 'text/css'), '/hills.svg': ('hills.svg', 'image/svg+xml')}
 
 
@@ -274,10 +275,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = chatgpt.models()
             else:
                 size = int(self.headers.get('Content-Length',0))
-                if not 0 < size <= 32768 or self.headers.get_content_type() != 'application/json':
+                limit = 80000 if self.path == '/follow-up' else 32768
+                if not 0 < size <= limit or self.headers.get_content_type() != 'application/json':
                     return self.send_error(400)
                 data = json.loads(self.rfile.read(size))
-                actions = {'/grade':tutor.grade, '/generate':generate_round}
+                actions = {'/grade':tutor.grade, '/generate':generate_round,
+                           '/analyze':tutor.analyze, '/follow-up':tutor.follow_up}
                 result = actions[self.path](data)
         except chatgpt.Problem as error:
             message = str(error)
@@ -288,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
                        400:'ChatGPT rejected the request. Check sign-in or try another model.'}.get(
                        error.code, 'ChatGPT is unavailable. Try again later.')
         except (ValueError, KeyError, TypeError, AttributeError):
-            message = 'Unexpected exercise format. Try again.'
+            message = 'Unexpected response format. Try again.'
         except OSError:
             message = 'Could not reach ChatGPT. Check your connection.'
         else:
@@ -310,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.public_request():
                 return self.send_error(403)
             return self.redirect(chatgpt.begin(PORT))
-        if self.path in ('/models','/grade','/generate','/logout'):
+        if self.path in ('/models','/grade','/generate','/logout','/analyze','/follow-up'):
             return self.ai_request()
         if self.path != '/refresh' or not (TOKEN and (SOURCE or any(SOURCES.values()))):
             return self.send_error(403)

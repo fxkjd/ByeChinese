@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/style.css">
 <header><div class="bar">
 <strong><svg width="37" height="37" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#c64731"/><path d="M7 11 24 20 34 8 28 26 18 23 14 31 14 22Z" fill="#fff9ed"/><path d="M14 22 24 20 14 31Z" fill="#f3a18a"/></svg>ByeChinese</strong>
-<nav><button id="practice" class="selected">Practice</button><button id="library">Library</button></nav>
+<nav><button id="practice" class="selected">Practice</button><button id="analyzer">Analyzer</button><button id="library">Library</button></nav>
 <button id="history" aria-label="Practice history" title="Practice history"><svg viewBox="0 0 24 24"><path d="M4 20V11M11 20V4M18 20V8" stroke-width="3"/></svg></button>
 </div></header>
 <main>
@@ -60,11 +60,33 @@
 <button data-section="lessons">Lessons</button>
 </div>
 <input id="search" type="search" placeholder="Search Mandarin, pinyin or English" aria-label="Search library"><div id="list"></div></section>
+<section id="analysis" hidden>
+<div class="analysisHeading"><h2>Phrase analyzer</h2><button id="analysisSettings">ChatGPT settings</button></div>
+<p>Enter Mandarin to check the grammar, or English to translate it into Mandarin.</p>
+<form id="phraseForm" class="entry">
+<input id="phraseText" aria-label="English or Mandarin phrase" placeholder="Type a phrase or sentence" maxlength="500" required autocomplete="off">
+<button>Analyze</button>
+</form>
+<p id="analysisStatus" role="status"></p>
+<article id="analysisCard" hidden>
+<div id="breakdown"></div>
+<div id="discussion"></div>
+<form id="questionForm" class="entry">
+<input id="question" aria-label="Follow-up question" placeholder="Ask about this phrase…" maxlength="500" required autocomplete="off">
+<button>Ask</button>
+</form>
+<p id="questionStatus" role="status"></p>
+</article>
+<div class="analysisHeading"><h3>Analysis history</h3><button id="clearAnalyses" hidden>Clear history</button></div>
+<small id="historyInfo">All analyses and follow-ups are saved in this browser.</small>
+<input type="search" id="findPhrase" placeholder="Search past analyses" aria-label="Search analysis history" hidden>
+<div id="pastAnalyses"></div>
+</section>
 </main>
 <dialog><h2 id="title"></h2><p id="message"></p><button id="cancel">Cancel</button><button id="confirm">Continue</button></dialog>
 <dialog id="settings">
 <h2>AI practice</h2>
-<p>Use your ChatGPT plan or credits for new sentences and feedback. Generation during Notion refresh or manual practice sends study targets, short grammar and lesson excerpts, and familiar words to OpenAI. Grading sends individual answers and references.</p>
+<p>Use your ChatGPT plan or credits for new sentences and feedback. Generation during Notion refresh or manual practice sends study targets, short grammar and lesson excerpts, and familiar words to OpenAI. Grading sends individual answers and references. Analyzer sends the phrase or your follow-up with the current analysis and recent discussion.</p>
 <form id="login" action="/login" method="post"><button>Continue with ChatGPT</button></form>
 <p id="remoteLogin" hidden>Connect ChatGPT once from your computer through the SSH tunnel, then reload this page.</p>
 <div id="connected" hidden>
@@ -78,4 +100,5 @@
 </dialog>
 <script src="/practice.js"></script>
 <script src="/app.js"></script>
+<script src="/analyzer.js"></script>
 </html>

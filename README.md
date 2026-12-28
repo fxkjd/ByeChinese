@@ -43,6 +43,12 @@ For Notion, create a [read-only internal connection](https://developers.notion.c
 
 For Docker, choose [an environment variable, a mounted token file or GitHub Actions](DEPLOY.md#3-populate-the-library-from-notion). In development, set `NOTION_DATA_SOURCE_ID` in your environment and start with `python server.py --notion` for a hidden token prompt. Use **Library → Refresh from Notion** to replace the local deck. Refresh is manual and read-only in Notion.
 
+## Phrase analyzer
+
+Open **Analyzer** and enter a Mandarin sentence to check its wording or an English phrase to translate. You get the final Mandarin, tone-marked pinyin, meaning, vocabulary and grammar patterns. Ask follow-up questions below the explanation. The top field starts a separate analysis. No Notion connection is needed.
+
+New analyses and follow-ups use the selected ChatGPT model. Follow-ups include the current analysis and recent discussion. Search and reopen all saved analyses without another request. There is no entry limit. History uses browser storage (IndexedDB) and is subject to available space. Clearing site data removes it. History stays in this browser profile after sign-out and can be seen by anyone using the same profile with app access. Use **Clear history** to remove it.
+
 ## Optional AI practice
 
 Choose **AI practice → Continue with ChatGPT** to authorize [ChatGPT plan usage](https://developers.openai.com/siwc/token-sharing-open-source) on an eligible account. Check [usage and limits](https://chatgpt.com/settings/usage). One account is shared by the entire installation.
