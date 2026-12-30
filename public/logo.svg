@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>ByeChinese</title>
+  <path fill="#c64731" d="M14 1h20c8 0 13 5 13 13v13c0 8-5 13-13 13H22L11 47a1.5 1.5 0 0 1-2.3-1.3l.6-6.5C4 37.5 1 33 1 27V14C1 6 6 1 14 1Z"/>
+  <path fill="none" stroke="#fff9ed" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" d="M12 14h24v13H12zM24 8v25"/>
+</svg>

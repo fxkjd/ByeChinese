@@ -43,6 +43,7 @@ class AccessTests(unittest.TestCase):
     def test_locked(self):
         self.assertIn(b'Locked',self.visit('/')[2])
         self.assertEqual(self.visit('/healthz')[0],200)
+        self.assertIn(b'<svg',self.visit('/logo.svg')[2])
         for path in ['/deck','/analyzer.js','/exercises','/app.js','/practice.js','/auth/callback?state=test']:
             self.assertEqual(self.visit(path)[0],401)
         for path in ['/login','/logout','/refresh','/grade','/generate','/models','/analyze','/follow-up']:

@@ -61,7 +61,8 @@ if PUBLIC_ORIGIN and PUBLIC_ORIGIN != 'https://byechinese.app':
     raise SystemExit('BYECHINESE_PUBLIC_ORIGIN must be https://byechinese.app or unset')
 ASSETS = {'/analyzer.js': ('analyzer.js', 'text/javascript'),
           '/practice.js': ('practice.js', 'text/javascript'), '/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
-          '/style.css': ('style.css', 'text/css'), '/hills.svg': ('hills.svg', 'image/svg+xml')}
+          '/style.css': ('style.css', 'text/css'), '/hills.svg': ('hills.svg', 'image/svg+xml'),
+          '/logo.svg': ('logo.svg', 'image/svg+xml')}
 
 
 def read_notion():
@@ -236,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.request_origin():
             return self.send_error(403)
-        if self.path not in ('/healthz','/style.css','/hills.svg') and not SESSIONS.valid(self.session()):
+        if self.path not in ('/healthz','/style.css','/hills.svg','/logo.svg') and not SESSIONS.valid(self.session()):
             if self.path == '/':
                 return self.signin()
             return self.send(b'{"error":"Sign in required"}', status=401)

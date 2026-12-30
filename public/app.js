@@ -119,7 +119,7 @@ function start(retry, restoring = false) {
   $('listen').classList.toggle('selected',listening);
   $('direction').hidden = listening;
   $('voice').hidden = !listening;
-  if (listening) updateVoices();
+  updateVoices();
   $('from').textContent = reverse ? 'English' : 'Mandarin';
   $('to').textContent = reverse ? 'Mandarin' : 'English';
   $('empty').hidden = !!pool.length;
@@ -198,6 +198,7 @@ function render() {
   $('prompt').lang = reverse ? 'en' : 'zh-CN';
   $('prompt').className = phrase || reverse || c.zh.length > 4 ? 'long' : '';
   $('hint').hidden = listening || reverse || !c.py;
+  $('pronounce').hidden = listening || reverse;
   $('hint').textContent = 'Show pinyin';
   $('answer').placeholder = 'Type your answer in ' + $('to').textContent + '…';
   $('answer').value = '';
@@ -224,8 +225,7 @@ function review(skipped) {
   $('override').hidden = true;
   $('next').disabled = false;
   $('scheduled').hidden = false;
-  $('replay').hidden = !listening;
-  repeats += Math.max(0, plays - 1);
+  if (listening) repeats += Math.max(0, plays - 1);
   const c = current();
   const answer = $('answer').value.trim();
   correct = !skipped && matches(answer,reverse ? c.zh : c.en,phrase,reverse);
@@ -329,15 +329,16 @@ function stopAudio() {
     synth.cancel();
   }
   $('play').querySelector('span').textContent = plays ? 'Replay' : 'Play';
-  $('replay').textContent = 'Replay Mandarin';
+  $('pronounce').querySelector('span').textContent = 'Play';
+  $('replay').textContent = listening ? 'Replay Mandarin' : 'Play Mandarin';
 }
 function play(rate) {
-  if (!listening || !['asking','review'].includes(state)) return;
+  if (!['asking','review'].includes(state) || (state === 'asking' && reverse)) return;
   stopAudio();
   const fail = () => {
     stopAudio();
     const message = 'Could not play Mandarin. Install a Mandarin speech voice on your device or try another browser.';
-    if (state === 'review') notice('Playback unavailable',message);
+    if (!listening || state === 'review') notice('Playback unavailable',message);
     else $('audioStatus').textContent = message;
   };
   if (!synth || !window.SpeechSynthesisUtterance) return fail();
@@ -348,11 +349,13 @@ function play(rate) {
   clip.lang = voice?.lang || 'zh-CN';
   clip.rate = rate;
   utterance = clip;
+  $('pronounce').querySelector('span').textContent = 'Loading…';
   $('audioStatus').textContent = 'Loading…';
   clip.onstart = () => {
     if (utterance !== clip) return;
     clearTimeout(watchdog);
-    plays++;
+    if (listening) plays++;
+    $('pronounce').querySelector('span').textContent = 'Playing…';
     $('play').querySelector('span').textContent = 'Playing…';
     $('replay').textContent = 'Playing…';
     $('audioStatus').textContent = rate === 1 ? 'Normal speed' : 'Slow playback';
@@ -366,7 +369,7 @@ function play(rate) {
   watchdog = setTimeout(fail, 8000);
   try { synth.speak(clip); } catch { fail(); }
 }
-$('play').onclick = $('replay').onclick = () => play(1);
+$('play').onclick = $('pronounce').onclick = $('replay').onclick = () => play(1);
 $('slow').onclick = () => play(0.75);
 $('voice').onchange = () => { preference('voice',$('voice').value); stopAudio(); $('audioStatus').textContent = ''; };
 window.addEventListener('pagehide',stopAudio);

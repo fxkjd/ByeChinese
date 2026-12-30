@@ -3,9 +3,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ByeChinese · Practice</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="/logo.svg">
 <link rel="stylesheet" href="/style.css">
 <header><div class="bar">
-<strong><svg width="37" height="37" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#c64731"/><path d="M7 11 24 20 34 8 28 26 18 23 14 31 14 22Z" fill="#fff9ed"/><path d="M14 22 24 20 14 31Z" fill="#f3a18a"/></svg>ByeChinese</strong>
+<strong><img src="/logo.svg" width="36" height="36" alt="">ByeChinese</strong>
 <nav><button id="practice" class="selected">Practice</button><button id="analyzer">Analyzer</button><button id="library">Library</button></nav>
 <button id="history" aria-label="Practice history" title="Practice history"><svg viewBox="0 0 24 24"><path d="M4 20V11M11 20V4M18 20V8" stroke-width="3"/></svg></button>
 </div></header>
@@ -38,7 +39,10 @@
 <div id="audioStatus" role="status"></div>
 </div>
 <h1 id="prompt"></h1>
+<div class="promptTools">
 <button id="hint"></button>
+<button id="pronounce" hidden aria-label="Play Mandarin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg><span>Play</span></button>
+</div>
 </div>
 <form autocomplete="off">
 <div class="entry"><input id="answer" aria-label="Translation" required maxlength="500"><button id="check" disabled>Check <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
@@ -47,7 +51,7 @@
 <div id="feedback" aria-live="polite" hidden>
 <b id="verdict"></b><p id="response"></p><p id="explanation" role="status"></p><button id="override" hidden>Mark incorrect</button>
 <h2 id="term"></h2><div id="reading"></div><p id="meaning"></p>
-<button id="replay" hidden>Replay Mandarin</button><div id="example"></div>
+<button id="replay">Replay Mandarin</button><div id="example"></div>
 <p id="scheduled"></p><div class="actions"><button id="accept">Mark correct</button><button id="next"></button></div>
 </div>
 <div id="summary" hidden><h2 id="score"></h2><p id="details"></p><button id="retry">Review mistakes</button> <button id="again">New session</button></div>
