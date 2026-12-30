@@ -35,6 +35,7 @@ for attempt in {1..30}; do
     fi
     sleep 1
 done
+request -f "$url/logo.svg" | grep '<svg' >/dev/null
 test "$(request -o /dev/null -w '%{http_code}' "$url/deck")" = 401
 test "$(request -D headers -c cookies -o /dev/null -w '%{http_code}' \
     -H "Origin: $url" -d 'username=test&password=ci-only-password' "$url/session")" = 303
