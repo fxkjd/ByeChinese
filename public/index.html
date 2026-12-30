@@ -8,7 +8,7 @@
 <header><div class="bar">
 <strong><img src="/logo.svg" width="36" height="36" alt="">ByeChinese</strong>
 <nav><button id="practice" class="selected">Practice</button><button id="analyzer">Analyzer</button><button id="library">Library</button></nav>
-<button id="history" aria-label="Practice history" title="Practice history"><svg viewBox="0 0 24 24"><path d="M4 20V11M11 20V4M18 20V8" stroke-width="3"/></svg></button>
+<button id="history" title="Practice calendar and history" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 6-7 8-7 13a7 7 0 0 0 14 0c0-3-1-5-3-7 0 3-2 4-2 4 1-4 0-7-2-10Z"/></svg><span id="streak">Practice history</span></button>
 </div></header>
 <main>
 <small id="saveStatus" role="status"></small>
@@ -20,6 +20,7 @@
 </div>
 <div class="airow">
 <button id="aiSettings">✦ AI practice</button>
+<button id="conversation" hidden>Conversation · 1 question</button>
 <button id="generate" hidden>Generate sentences</button>
 </div>
 <div class="progress"><span id="counter"></span><div id="steps"></div><button id="restart" title="New session" aria-label="New session"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button></div>
@@ -89,9 +90,27 @@
 </section>
 </main>
 <dialog><h2 id="title"></h2><p id="message"></p><button id="cancel">Cancel</button><button id="confirm">Continue</button></dialog>
+<dialog id="calendar" aria-labelledby="streakTitle">
+<div class="panelHead"><h2 id="streakTitle"></h2><button id="closeCalendar" aria-label="Close calendar">×</button></div>
+<p id="streakHint"></p>
+<div class="monthNav"><button id="earlier" aria-label="Previous month">‹</button><b id="month" aria-live="polite"></b><button id="later" aria-label="Next month">›</button></div>
+<div id="dates"></div>
+<h3>Recent sessions</h3><div id="recent"></div>
+</dialog>
+<dialog id="dialogue" aria-labelledby="dialogueTitle">
+<div class="panelHead"><h2 id="dialogueTitle">Conversation</h2><button id="closeDialogue" aria-label="Close conversation">×</button></div>
+<p id="dialogueStatus" role="status"></p>
+<div id="challenge" hidden>
+<div class="duet"><span id="personA">A</span><button id="hear">Play conversation</button><span id="personB">B</span></div>
+<button id="hearSlow">0.75× Slow</button>
+<h3 id="quiz"></h3><div id="choices"></div>
+<p id="outcome" role="status"></p><div id="transcript"></div>
+</div>
+<button id="another" hidden>New conversation</button>
+</dialog>
 <dialog id="settings">
 <h2>AI practice</h2>
-<p>Use your ChatGPT plan or credits for new sentences and feedback. Generation during Notion refresh or manual practice sends study targets, short grammar and lesson excerpts, and familiar words to OpenAI. Grading sends individual answers and references. Analyzer sends the phrase or your follow-up with the current analysis and recent discussion.</p>
+<p>Use your ChatGPT plan or credits for new sentences and feedback. Generation during Notion refresh, conversation listening or manual practice sends study targets, short grammar and lesson excerpts, and familiar words to OpenAI. Grading sends individual answers and references. Analyzer sends the phrase or your follow-up with the current analysis and recent discussion.</p>
 <form id="login" action="/login" method="post"><button>Continue with ChatGPT</button></form>
 <p id="remoteLogin" hidden>Connect ChatGPT once from your computer through the SSH tunnel, then reload this page.</p>
 <div id="connected" hidden>
@@ -105,5 +124,6 @@
 </dialog>
 <script src="/practice.js"></script>
 <script src="/app.js"></script>
+<script src="/activity.js"></script>
 <script src="/analyzer.js"></script>
 </html>

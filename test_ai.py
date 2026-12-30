@@ -72,3 +72,23 @@ class TutorTests(unittest.TestCase):
         new['zh'] = '你好吗？'
         with self.assertRaises(ValueError):
             tutor.generate(data)
+
+
+class ConversationTests(unittest.TestCase):
+    @patch.object(chatgpt,'ask')
+    def test_conversation(self,ask):
+        rows = [dict(Mandarin='茶',example='喝茶')]
+        notes = dict(lessons=[dict(title='Ordering',body='我要一杯茶。')])
+        lines = [dict(zh=zh,py='pinyin',en='English') for zh in ('你喝什么？','我要茶。','好的。')]
+        sample = dict(lines=lines,question='What does B want?',answer='Tea',distractors=['Coffee','Milk'])
+        ask.return_value = sample
+        result = tutor.conversation('test',rows,notes)
+        self.assertCountEqual(result['choices'],['Tea','Coffee','Milk'])
+        self.assertEqual(result['answer'],'Tea')
+        context = ask.call_args.args[2]
+        self.assertEqual(context['vocabulary'],['茶'])
+        self.assertEqual(context['material'][0]['excerpt'],'我要一杯茶。')
+        for change in (dict(lines=lines[:2]),dict(lines=lines*2),dict(distractors=['tea','Milk'])):
+            ask.return_value = dict(sample,**change)
+            with self.assertRaises(ValueError):
+                tutor.conversation('test',rows,notes)

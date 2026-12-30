@@ -37,11 +37,25 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(resumed['settings'], dict(phrase=True, voice='auto', cacheOnSync=False))
         self.assertEqual(resumed['schedule']['one']['level'], 1)
         progress(dict(review, version=resumed['version'], key='two', correct=False,
-                      round=None, score='1/2'))
+                      round=None, score='1/2', day='2026-12-30'))
+        self.assertEqual(progress()['days'], ['2026-12-30'])
         self.assertEqual(progress()['scores'], ['1/2','old'])
         self.assertIsNone(progress()['round'])
         self.assertEqual(progress()['schedule']['two']['level'], 0)
         self.assertEqual((self.folder/'progress.json').stat().st_mode & 0o777, 0o600)
+
+    def test_conversation_preserves_round_and_dates(self):
+        checkpoint = dict(deck=[dict(key='one')], index=0, misses=[])
+        study.access(self.folder,'progress',dict(action='round',mode={},version=0,round=checkpoint))
+        event = dict(action='conversation',day='2026-12-30',score='1/1',legacyDays=['2026-12-29'])
+        for _ in range(31):
+            data = study.access(self.folder,'progress',event)
+        self.assertEqual(data['days'], ['2026-12-29','2026-12-30'])
+        self.assertEqual(len(data['scores']),30)
+        self.assertEqual(data['round'],checkpoint)
+        self.assertEqual(data['version'],1)
+        with self.assertRaises(ValueError):
+            study.access(self.folder,'progress',dict(event,day='2026-02-31'))
 
     def test_history(self):
         def history(change=None):

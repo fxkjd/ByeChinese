@@ -42,6 +42,7 @@ async function restoreProgress() {
       localStorage.removeItem(key);
   }
   ({schedule,version,settings:preferences} = data);
+  updateActivity(data);
   ({phrase = false,reverse = false,listening = false,previousDirection = false} = preferences);
   for (const key of ['evaluate','cacheOnSync']) $(key).checked = preferences[key] ?? true;
   return data.round;
@@ -55,6 +56,7 @@ function persist(change) {
     if (change.action !== 'settings') change.version = version;
     const data = await request('/progress',change);
     if (change.action !== 'settings') version = data.version;
+    updateActivity(data);
     if (pending === task) {
       schedule = data.schedule;
       $('saveStatus').textContent = '';
@@ -118,7 +120,7 @@ function start(retry, restoring = false) {
   $('phrases').classList.toggle('selected',phrase && !listening);
   $('listen').classList.toggle('selected',listening);
   $('direction').hidden = listening;
-  $('voice').hidden = !listening;
+  $('voice').hidden = $('conversation').hidden = !listening;
   updateVoices();
   $('from').textContent = reverse ? 'English' : 'Mandarin';
   $('to').textContent = reverse ? 'Mandarin' : 'English';
@@ -256,6 +258,7 @@ function review(skipped) {
   }
 }
 $('accept').onclick = () => {
+  if ($('explanation').querySelector('button')) $('explanation').replaceChildren();
   correct = true;
   showVerdict('Marked correct', 'correct');
   showSchedule();
@@ -282,14 +285,7 @@ $('next').onclick = () => {
   if (listening) $('details').textContent += ' · ' + repeats + ' extra plays';
   const line = [new Date().toLocaleDateString(), (listening?'Listening':phrase?'Phrases':'Vocabulary'),
     reverse?'EN → ZH':'ZH → EN',$('score').textContent + (listening ? ' · ' + repeats + ' extra plays' : '')].join(' · ');
-  checkpoint({key,correct,score:line});
-};
-$('history').onclick = async () => {
-  await pending;
-  try {
-    const {scores} = await readStudy('/progress');
-    notice('Practice history',scores.join('\n') || 'Complete a session to see your scores here.');
-  } catch { notice('Practice history','Could not load scores. Try again.'); }
+  checkpoint({key,correct,...completion(line)});
 };
 $('retry').onclick = () => start([...misses]);
 $('again').onclick = () => start();
@@ -332,6 +328,33 @@ function stopAudio() {
   $('pronounce').querySelector('span').textContent = 'Play';
   $('replay').textContent = listening ? 'Replay Mandarin' : 'Play Mandarin';
 }
+function speechVoices() {
+  const available = mandarinVoices(synth?.getVoices() || []);
+  const first = available.find(v => v.voiceURI === $('voice').value) || available[0];
+  return [first, available.find(v => v.voiceURI !== first.voiceURI) || first];
+}
+function speak(text,rate,voice,onStart,onEnd,fail) {
+  if (!synth || !window.SpeechSynthesisUtterance) return fail();
+  const clip = new SpeechSynthesisUtterance(text);
+  if (voice) clip.voice = voice;
+  clip.lang = voice?.lang || 'zh-CN';
+  clip.rate = rate;
+  utterance = clip;
+  clip.onstart = () => {
+    if (utterance !== clip) return;
+    clearTimeout(watchdog);
+    onStart();
+  };
+  clip.onend = () => {
+    if (utterance !== clip) return;
+    clearTimeout(watchdog);
+    utterance = null;
+    onEnd();
+  };
+  clip.onerror = () => { if (utterance === clip) fail(); };
+  watchdog = setTimeout(fail, 8000);
+  try { synth.speak(clip); } catch { fail(); }
+}
 function play(rate) {
   if (!['asking','review'].includes(state) || (state === 'asking' && reverse)) return;
   stopAudio();
@@ -341,33 +364,18 @@ function play(rate) {
     if (!listening || state === 'review') notice('Playback unavailable',message);
     else $('audioStatus').textContent = message;
   };
-  if (!synth || !window.SpeechSynthesisUtterance) return fail();
-  const voices = mandarinVoices(synth.getVoices());
-  const voice = voices.find(v => v.voiceURI === $('voice').value) || voices[0];
-  const clip = new SpeechSynthesisUtterance(current().zh);
-  if (voice) clip.voice = voice;
-  clip.lang = voice?.lang || 'zh-CN';
-  clip.rate = rate;
-  utterance = clip;
   $('pronounce').querySelector('span').textContent = 'Loading…';
   $('audioStatus').textContent = 'Loading…';
-  clip.onstart = () => {
-    if (utterance !== clip) return;
-    clearTimeout(watchdog);
+  speak(current().zh,rate,speechVoices()[0],() => {
     if (listening) plays++;
     $('pronounce').querySelector('span').textContent = 'Playing…';
     $('play').querySelector('span').textContent = 'Playing…';
     $('replay').textContent = 'Playing…';
     $('audioStatus').textContent = rate === 1 ? 'Normal speed' : 'Slow playback';
-  };
-  clip.onend = () => {
-    if (utterance !== clip) return;
+  },() => {
     stopAudio();
     $('audioStatus').textContent = plays + (plays === 1 ? ' play' : ' plays');
-  };
-  clip.onerror = () => { if (utterance === clip) fail(); };
-  watchdog = setTimeout(fail, 8000);
-  try { synth.speak(clip); } catch { fail(); }
+  },fail);
 }
 $('play').onclick = $('pronounce').onclick = $('replay').onclick = () => play(1);
 $('slow').onclick = () => play(0.75);
@@ -529,9 +537,7 @@ async function request(path, data = {}) {
   const response = await authenticatedFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
     body,signal:AbortSignal.timeout(75000),
     keepalive:(path === '/progress' || path === '/analyses') && new Blob([body]).size < 60000});
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error || 'Request failed');
-  return result;
+  return readApiResponse(response);
 }
 async function configureAI(enabled) {
   connected = enabled;
@@ -574,12 +580,15 @@ $('override').onclick = () => {
 };
 async function gradeAnswer(c,answer,turn) {
   showVerdict('Checking with ChatGPT…');
+  $('explanation').replaceChildren();
   $('accept').hidden = $('next').disabled = $('scheduled').hidden = true;
   try {
     const result = await request('/grade',{model:$('model').value,answer,
       mode:listening?'listening':phrase?'phrase':'word',target:$('to').textContent,
       prompt:reverse?c.en:c.zh,reference:reverse?c.zh:c.en});
     if (revision !== turn) return;
+    if (!['alternative','close','incorrect'].includes(result?.verdict) || typeof result.explanation !== 'string')
+      throw Error('The server returned an incomplete grade.');
     correct = result.verdict === 'alternative';
     if (correct) showVerdict('Correct alternative', 'correct');
     else if (result.verdict === 'incorrect') showVerdict('Incorrect', 'incorrect');
@@ -588,8 +597,12 @@ async function gradeAnswer(c,answer,turn) {
     $('override').hidden = !correct;
   } catch (e) {
     if (revision !== turn) return;
-    showVerdict('Different from the reference');
-    $('explanation').textContent = 'Reference only · ' + e.message;
+    showVerdict('AI check unavailable');
+    const retry = document.createElement('button');
+    retry.textContent = 'Retry AI check';
+    retry.onclick = () => gradeAnswer(c,answer,turn);
+    $('explanation').textContent = e.name === 'TimeoutError' ? 'The check timed out.' : e.message;
+    $('explanation').append(retry);
   } finally {
     if (revision === turn) {
       $('next').disabled = $('scheduled').hidden = false;
@@ -652,4 +665,4 @@ async function initialize() {
   await load(true,round);
   $('study').inert = $('catalog').inert = false;
 }
-initialize().catch(()=>notice('Could not load study data','Check your server connection and reload this page.'));
+document.addEventListener('DOMContentLoaded', () => initialize().catch(()=>notice('Could not load study data','Check your server connection and reload this page.')));

@@ -1,6 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {matches,parseExample} = require('./public/practice');
+test('grading handles proxy errors without displaying raw HTML or JSON parser messages',async()=>{
+  const {readApiResponse} = require('./public/practice');
+  await assert.rejects(readApiResponse(new Response('<html>Bad gateway</html>',{status:502})),
+    {message:'The request failed (HTTP 502). Please try again.'});
+  await assert.rejects(readApiResponse(new Response('')),/unreadable response/);
+  await assert.rejects(readApiResponse(Response.json({error:'Check model access.'},{status:403})),
+    /Check model access/);
+  const grade = {verdict:'alternative',explanation:'Same meaning.'};
+  assert.deepEqual(await readApiResponse(Response.json(grade)),grade);
+});
 test('accepts a listed meaning and normalizes punctuation',()=>{
   assert.ok(matches(' Hi! ', 'hello; hi', false, false));
   assert.ok(matches('你 好', '你好！', true, true));
@@ -79,4 +89,15 @@ test('cached sentences join phrase and listening rounds without changing words o
   assert.ok(pool[0].cached);
   assert.equal(reviewKey(pool[0],true,false,false),reviewKey(card,true,false,false));
   assert.equal(practicePool([], {grammar:[],lessons:[]}, false, [card]).length,0);
+});
+test('streak counts local dates across years, giving today until midnight',()=>{
+  const {currentStreak,localDay,scoreDay} = require('./public/practice');
+  const dates = new Set(['2026-12-29','2026-12-31','2027-01-01']);
+  assert.equal(currentStreak(dates,new Date(2027,0,1)),2);
+  assert.equal(currentStreak(dates,new Date(2027,0,2,23,59)),2);
+  assert.equal(currentStreak(dates,new Date(2027,0,3)),0);
+  assert.equal(localDay(new Date(2027,0,1,0,1)),'2027-01-01');
+  assert.equal(scoreDay('31/12/2026 · Listening',new Intl.DateTimeFormat('en-GB')),'2026-12-31');
+  assert.equal(scoreDay('12/31/2026 · Listening',new Intl.DateTimeFormat('en-US')),'2026-12-31');
+  assert.equal(scoreDay('old score'),undefined);
 });

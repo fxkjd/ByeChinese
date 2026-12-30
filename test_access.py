@@ -44,9 +44,9 @@ class AccessTests(unittest.TestCase):
         self.assertIn(b'Locked',self.visit('/')[2])
         self.assertEqual(self.visit('/healthz')[0],200)
         self.assertIn(b'<svg',self.visit('/logo.svg')[2])
-        for path in ['/deck','/analyzer.js','/exercises','/app.js','/practice.js','/auth/callback?state=test']:
+        for path in ['/deck','/activity.js','/analyzer.js','/exercises','/app.js','/practice.js','/auth/callback?state=test']:
             self.assertEqual(self.visit(path)[0],401)
-        for path in ['/login','/logout','/refresh','/grade','/generate','/models','/analyze','/follow-up']:
+        for path in ['/login','/logout','/refresh','/grade','/conversation','/generate','/models','/analyze','/follow-up']:
             self.assertEqual(self.visit(path,data='')[0],401)
         self.assertEqual(self.visit('/session',data='username=x&password=y')[0],403)
 

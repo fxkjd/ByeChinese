@@ -43,6 +43,10 @@ For Notion, create a [read-only internal connection](https://developers.notion.c
 
 For Docker, choose [an environment variable, a mounted token file or GitHub Actions](DEPLOY.md#3-populate-the-library-from-notion). In development, set `NOTION_DATA_SOURCE_ID` in your environment and start with `python server.py --notion` for a hidden token prompt. Use **Library → Refresh from Notion** to replace the local deck. Refresh is manual and read-only in Notion.
 
+## Conversation listening
+
+In **Listening**, choose **Conversation · 1 question** to hear a three- to five-line dialogue and answer one multiple-choice question. Your current practice round stays in place. The selected ChatGPT model receives up to 80 synced vocabulary words, five examples and short grammar and lesson excerpts to match the difficulty. Speaker A uses your selected Mandarin voice. Speaker B uses another Mandarin voice when available. After answering, review each line with pinyin and English.
+
 ## Phrase analyzer
 
 Open **Analyzer** and enter a Mandarin sentence to check its wording or an English phrase to translate. You get the final Mandarin, tone-marked pinyin, meaning, vocabulary and grammar patterns. Ask follow-up questions below the explanation. The top field starts a separate analysis. No Notion connection is needed.
@@ -60,6 +64,8 @@ Phrases and Listening mix saved sentences with Notion examples, including when C
 Exact matches and reveals are local. When enabled, AI evaluation sends the prompt, reference, mode, direction and your non-matching answer to OpenAI. You can override an assessment before advancing. **Generate sentences** in Phrases or Listening sends the round's targets, references, up to 300 vocabulary words, and short excerpts from relevant notes (up to 650 characters of body text plus the title and takeaway per card). Use this button for an extra, on-demand variation. Choosing the original examples while waiting does not reverse a request already sent. Manual variations last for that round and retries. Progress stays with the original cards. AI feedback can be wrong.
 
 ## Progress and privacy
+
+Open the flame in the top bar to see your practice calendar and recent scores. Completing a round or answering a conversation question counts once per local day, regardless of score. A streak through yesterday stays active until today ends. Completed dates are saved separately from the last 30 scores in the same progress file. When upgrading, dates are recovered from recent scores that match your browser’s date format.
 
 Mistakes return after ten minutes or through immediate retry. Correct answers progress through 1, 3, 7, 14, 30 and 60 days. Each round prioritizes overdue cards, then unseen material. The server keeps your schedule, last 30 scores, settings and current round in `.private/progress.json`. Wait for “Saving…” to disappear before switching devices. Sign in to the same server and open or reload the page to resume. **Next** saves the review and moves the checkpoint forward. Unsubmitted text and feedback before **Next** are temporary. If two tabs advance the same round, the first save wins and the other tab asks you to reload. Voice selection falls back to automatic when unavailable.
 

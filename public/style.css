@@ -16,7 +16,8 @@ nav{position:absolute;left:50%;transform:translateX(-50%);height:100%;gap:16px}
 nav button{height:100%;border-radius:0;color:var(--muted)}
 nav .selected{color:var(--red);box-shadow:inset 0 -3px}
 #history,#direction,.switch{border:1px solid var(--line);background:#fffefa}
-#history{border-radius:50%;padding:9px;width:42px}
+#history{display:flex;align-items:center;gap:6px;border-radius:22px;padding:8px 13px;color:#a93e27;background:#fff2e8;border-color:#f5d6c6}
+#history svg{fill:#df6138;stroke:none}
 main{width:min(720px,92%);margin:clamp(28px,6vh,72px) auto}
 .switch{border-radius:13px;padding:4px;background:#eeede6}
 .switch button{color:#626761;padding:8px 20px}
@@ -69,7 +70,7 @@ details[open] summary{margin-bottom:14px}
 @media(max-width:620px){
 .bar{height:65px;padding:0 4%}strong{font-size:17px;gap:5px}strong img{width:28px;height:28px}
 nav{position:static;transform:none;gap:3px}nav button{padding:5px 7px;font-size:14px}
-#history{padding:6px;width:36px}
+#history{padding:6px 10px;font-size:14px}
 .tools{flex-wrap:wrap;gap:10px}
 .switch button,#direction{font-size:13px;padding:8px}
 #direction{gap:5px;padding:12px 7px}
@@ -96,7 +97,7 @@ input{padding:6px;font-size:16px}
 #scheduled{color:var(--muted);font-size:14px;margin:18px 0 0}
 #mix{color:#39715b;font-weight:600}
 footer{flex-wrap:wrap;gap:8px}
-.airow{display:flex;align-items:center;justify-content:space-between;margin:10px 0 -12px}
+.airow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between;margin:10px 0 -12px}
 .airow button,#override{padding:7px 4px;color:#39715b;font-size:14px}
 #generate{padding:7px 12px;background:#e6eee6}
 button:disabled{opacity:.6;cursor:default}
@@ -106,6 +107,7 @@ button:disabled{opacity:.6;cursor:default}
 #login button{background:#161616;color:white;border-radius:28px;padding:12px 24px}
 #settings a{color:#39715b;font-size:14px}
 #explanation:not(:empty){background:#f3f6ee;border-radius:12px;padding:14px;text-align:left}
+#explanation button{display:block;color:#285d48;text-decoration:underline;padding:8px 0 0}
 #settings p{font-size:15px}
 @media(max-width:420px){.airow button{font-size:13px}}
 #sections{margin-top:22px}
@@ -190,3 +192,36 @@ nav{position:static;transform:none;width:100%;order:3;justify-content:center;hei
 #pastAnalyses button{grid-template-columns:1fr}
 }
 #saveStatus:not(:empty){position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);z-index:5;max-width:90vw;padding:.5rem 1rem;border-radius:.6rem;background:#253e3b;color:white;pointer-events:none}
+
+/* Practice calendar and single listening challenge */
+.panelHead,.monthNav,.duet{display:flex;align-items:center;justify-content:space-between}
+.panelHead h2{margin:0;font:600 28px Georgia}
+.panelHead button,.monthNav button{font-size:24px;padding:2px 12px;color:var(--muted)}
+#streakHint,#dialogueStatus{color:var(--muted);font-size:15px;margin:12px 0 20px}
+.monthNav{background:#f8f7f2;border-radius:12px;padding:4px}
+#dates{display:grid;grid-template-columns:repeat(7,1fr);justify-items:center;gap:6px 0;margin:12px auto}
+#dates small,.future,#recent{color:var(--muted)}
+#dates span{display:grid;place-items:center;width:min(9vw,38px);aspect-ratio:1;border-radius:50%;font-size:15px}
+#dates .practiced{background:#27745c;color:white;font-weight:650}
+#dates [aria-current]{outline:2px solid var(--red);outline-offset:1px}
+#calendar h3{margin:20px 0 8px;text-align:left;font-size:16px}
+#recent{font-size:14px;text-align:left}
+#recent div{border-top:1px solid var(--line);padding:9px 0}
+#conversation{background:#e2eee8;border-radius:20px;padding:7px 12px}
+#dialogue{width:min(94%,560px)}
+.duet{justify-content:center;gap:clamp(6px,3vw,20px)}
+.duet span,#transcript b{display:grid;place-items:center;border-radius:50%;background:#dfedf9;color:#295988;font-weight:700;width:38px;height:38px;flex:none}
+#personB,#transcript>div:nth-child(even) b{background:#e0f0e9;color:#1a6756}
+.duet .speaking{outline:3px solid currentColor;outline-offset:3px}
+#hear,#another{color:white;background:var(--red);border-radius:26px;padding:12px 18px}
+#hearSlow{font-size:14px;color:#88513e;margin-top:6px}
+#quiz{font-size:18px;margin:15px 0}
+#choices{display:grid;gap:8px}
+#choices button{text-align:left;padding:13px 16px;border:1px solid var(--line);overflow-wrap:anywhere}
+#choices .right{background:#e0f0e9;color:#1a6756;border-color:currentColor;opacity:1}
+#choices .wrong{background:#fff2ed;color:var(--red);opacity:1}
+#outcome{font-weight:650}
+#transcript>div{display:flex;text-align:left;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+#transcript span{font-size:21px}
+#transcript small{display:block;color:var(--muted);margin:2px 0}
+#another{margin-top:12px}

@@ -1,3 +1,16 @@
+async function readApiResponse(response) {
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    // A proxy can return an HTML error page or an empty body instead of JSON.
+    throw Error(response.ok ? 'The server sent an unreadable response. Please try again.' :
+      'The request failed (HTTP ' + response.status + '). Please try again.');
+  }
+  if (!response.ok) throw Error(result?.error || 'Request failed (HTTP ' + response.status + ').');
+  return result;
+}
+
 function parseExample(text) {
   const match = text.trim().match(/^(.+[\p{Script=Han}。！？…])\s*(.*?)\s*[-–—]\s+(.+)$/u)
     || text.trim().match(/^(\p{Script=Han})\s*(.*?)\s*[-–—]\s+(.+)$/u);
@@ -144,5 +157,32 @@ function planRound(shuffled, schedule, now) {
 }
 
 if (typeof module !== 'undefined') module.exports = {
-  parseExample, matches, mandarinVoices, reviewKey, nextReview, planRound, noteCards, mixSources, practicePool, generationPool
+  localDay, currentStreak, scoreDay, readApiResponse, parseExample, matches, mandarinVoices, reviewKey, nextReview, planRound, noteCards, mixSources, practicePool, generationPool
 };
+
+// Work in local calendar dates, including across daylight saving transitions.
+function localDay(date = new Date()) {
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+}
+function currentStreak(days, today = new Date()) {
+  const cursor = new Date(today);
+  cursor.setHours(12,0,0,0);
+  if (!days.has(localDay(cursor))) cursor.setDate(cursor.getDate()-1);
+  let count = 0;
+  while (days.has(localDay(cursor))) {
+    count++;
+    cursor.setDate(cursor.getDate()-1);
+  }
+  return count;
+}
+
+// Older score rows used the browser's locale rather than storing a day key.
+function scoreDay(score, format = new Intl.DateTimeFormat()) {
+  const date = score.split(' · ')[0];
+  const parts = format.formatToParts(new Date(2025,10,23)).filter(p=>p.type !== 'literal');
+  const values = date.match(/[0-9]+/g);
+  if (values?.length !== 3) return;
+  const fields = Object.fromEntries(parts.map((p,i)=>[p.type,Number(values[i])]));
+  const parsed = new Date(fields.year,fields.month-1,fields.day);
+  if (format.format(parsed) === date) return localDay(parsed);
+}

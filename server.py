@@ -14,6 +14,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
 
@@ -59,7 +60,8 @@ COOKIE = f'bye_session_{PORT}'
 PUBLIC_ORIGIN = os.getenv('BYECHINESE_PUBLIC_ORIGIN', '')
 if PUBLIC_ORIGIN and PUBLIC_ORIGIN != 'https://byechinese.app':
     raise SystemExit('BYECHINESE_PUBLIC_ORIGIN must be https://byechinese.app or unset')
-ASSETS = {'/analyzer.js': ('analyzer.js', 'text/javascript'),
+ASSETS = {'/activity.js': ('activity.js', 'text/javascript'),
+          '/analyzer.js': ('analyzer.js', 'text/javascript'),
           '/practice.js': ('practice.js', 'text/javascript'), '/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
           '/style.css': ('style.css', 'text/css'), '/hills.svg': ('hills.svg', 'image/svg+xml'),
           '/logo.svg': ('logo.svg', 'image/svg+xml')}
@@ -161,12 +163,14 @@ def sync_library(model):
             SYNC_LOCK.release()
 
 
-def generate_round(data):
+def generate_round(data, *, conversation=False):
     library = {kind:notes.read(PRIVATE,kind) for kind in SOURCES}
     rows = vocabulary()
     if not rows and not any(n.get('body') and not n.get('empty')
                             for pages in library.values() for n in pages):
         raise chatgpt.Problem('Refresh your Notion library before generating exercises.')
+    if conversation:
+        return tutor.conversation(data['model'], rows, library)
     return tutor.generate({**data, 'vocabulary':[r['Mandarin'] for r in rows[:300]]},library)
 
 
@@ -302,7 +306,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < size <= limit or self.headers.get_content_type() != 'application/json':
                     return self.send_error(400)
                 data = json.loads(self.rfile.read(size))
-                actions = {'/grade':tutor.grade, '/generate':generate_round,
+                actions = {'/conversation':lambda data: generate_round(data, conversation=True),
+                           '/grade':tutor.grade, '/generate':generate_round,
                            '/analyze':tutor.analyze, '/follow-up':tutor.follow_up}
                 result = actions[self.path](data)
         except chatgpt.Problem as error:
@@ -315,7 +320,7 @@ class Handler(BaseHTTPRequestHandler):
                        error.code, 'ChatGPT is unavailable. Try again later.')
         except (ValueError, KeyError, TypeError, AttributeError):
             message = 'Unexpected response format. Try again.'
-        except OSError:
+        except (OSError, HTTPException):
             message = 'Could not reach ChatGPT. Check your connection.'
         else:
             return self.send(json.dumps(result).encode())
@@ -338,7 +343,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.public_request():
                 return self.send_error(403)
             return self.redirect(chatgpt.begin(PORT))
-        if self.path in ('/models','/grade','/generate','/logout','/analyze','/follow-up'):
+        if self.path in ('/models','/grade','/conversation','/generate','/logout','/analyze','/follow-up'):
             return self.ai_request()
         if self.path != '/refresh' or not (TOKEN and (SOURCE or any(SOURCES.values()))):
             return self.send_error(403)

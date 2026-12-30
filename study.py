@@ -1,4 +1,5 @@
 """Atomic updates to the single owner's study records."""
+from datetime import date
 import json
 import threading
 import time
@@ -47,6 +48,10 @@ def update_progress(data, change):
             data['imports'].append(source)
     elif action == 'settings':
         data['settings'].update(settings(change['values']))
+    elif action == 'conversation':
+        # A standalone exercise leaves the current deck and its version untouched.
+        require('day' in change)
+        complete(data, change)
     elif action in ('round', 'review'):
         if change['version'] != data['version']:
             raise Conflict()
@@ -68,10 +73,23 @@ def update_progress(data, change):
                 level = min(previous['level'] + 1, 6) if correct else 0
                 schedule[key] = dict(level=level, due=now + INTERVALS[level])
             if checkpoint is None:
-                require(isinstance(change['score'], str))
-                data['scores'] = [change['score'], *data['scores']][:30]
+                complete(data, change)
     else:
         raise ValueError()
+
+
+def complete(data, change):
+    require(isinstance(change['score'], str))
+    if 'day' in change:
+        day = date.fromisoformat(change['day']).isoformat()
+        if 'days' not in data:
+            legacy = change.get('legacyDays', [])
+            require(isinstance(legacy, list) and len(legacy) <= 30)
+            data['days'] = sorted({date.fromisoformat(d).isoformat() for d in legacy})
+        days = data['days']
+        if day not in days:
+            days.append(day)
+    data['scores'] = [change['score'], *data['scores']][:30]
 
 
 def update_history(data, change):
