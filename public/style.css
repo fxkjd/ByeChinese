@@ -170,6 +170,8 @@ main:has(#analysis:not([hidden])){width:min(1040px,94%)}
 .wordDetail b,.phraseNotes b{font-size:18px;color:var(--accent);margin-right:8px}
 .phraseNotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:12px}
 .phraseNotes>div{border-top:4px solid var(--accent)}
+.corrections{margin-bottom:16px}
+.corrections p:lang(zh){font-size:clamp(21px,3vw,26px)}
 .phraseNotes b+b{font-size:16px;color:var(--ink)}
 #analysisCard .phraseNotes p{margin:5px 0 0;line-height:1.55}
 #breakdown h4{text-align:left}

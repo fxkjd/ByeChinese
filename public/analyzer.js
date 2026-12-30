@@ -64,10 +64,18 @@
     node.textContent = text;
     return node;
   }
-  function line(label,text) {
-    const node = document.createElement('p');
-    node.append(element('b',label), ' ' + text);
-    return node;
+  function correctionCards({zh,reason}) {
+    const cards = element('div','');
+    cards.className = 'phraseNotes corrections';
+    const correction = element('div',''), explanation = element('div','');
+    correction.className = 'tone5';
+    explanation.className = 'tone3';
+    const sentence = element('p',zh);
+    sentence.lang = 'zh-CN';
+    correction.append(element('b','Corrected sentence'),sentence);
+    explanation.append(element('b','Why this changed'),element('p',reason));
+    cards.append(correction,explanation);
+    return cards;
   }
   function historyList() {
     $('clearAnalyses').hidden = $('findPhrase').hidden = !saved.length;
@@ -168,7 +176,7 @@
     $('analysisStatus').textContent = $('questionStatus').textContent = '';
     const r = entry.result, body = $('breakdown');
     body.replaceChildren();
-    if (r.reason) body.append(line('Correction:',r.zh),line('Reason:',r.reason));
+    if (r.reason) body.append(correctionCards(r));
     body.append(element('h3',r.en));
     if (r.alternative) body.append(element('p',r.alternative));
     const chunks = matchSentence(r);
