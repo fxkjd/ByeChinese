@@ -16,6 +16,17 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(tutor.analyze(dict(model='test',phrase='I drink tea.')),self.result)
         self.assertEqual(ask.call_args.args[2],{'phrase':'I drink tea.'})
 
+    def test_diagram_annotations(self,ask):
+        self.result['vocabulary'] = [
+            dict(term='我',py='wǒ',gloss='I',explanation='The subject.'),
+            dict(term='喝茶',py='hē chá',gloss='drink tea',explanation='The action.')]
+        self.result['grammar'][0]['example'] = '我喝茶'
+        ask.return_value = self.result
+        data = dict(model='test',phrase='I drink tea.')
+        self.assertEqual(tutor.analyze(data),self.result)
+        self.result['vocabulary'][0]['gloss'] = []
+        self.assertNotIn('gloss',tutor.analyze(data)['vocabulary'][0])
+
     def test_mandarin_correction_requires_reason(self,ask):
         self.result['language'] = 'zh'
         ask.return_value = self.result

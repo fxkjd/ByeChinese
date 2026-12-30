@@ -104,6 +104,63 @@
     $('findPhrase').value = '';
     visible = 30;
   }
+  // Preserve the exact sentence. Never assign a gloss across an unaccounted word.
+  function matchSentence({zh,vocabulary}) {
+    const chunks = [];
+    let cursor = 0;
+    for (const {term,py,gloss} of vocabulary) {
+      if (!py || !gloss || !term) return null;
+      const start = zh.indexOf(term,cursor);
+      if (start < 0) return null;
+      const gap = zh.slice(cursor,start);
+      if (/[^\s\p{P}]/u.test(gap)) return null;
+      if (chunks.length) chunks[chunks.length-1] += gap;
+      chunks.push((chunks.length ? '' : gap) + term);
+      cursor = start + term.length;
+    }
+    const tail = zh.slice(cursor);
+    if (!chunks.length || /[^\s\p{P}]/u.test(tail)) return null;
+    chunks[chunks.length-1] += tail;
+    return chunks;
+  }
+
+  function showSentence(body,r,chunks) {
+    const words = element('div',''), detail = element('div','');
+    words.className = 'sentenceWords';
+    detail.setAttribute('aria-live','polite');
+    const buttons = r.vocabulary.map(({term,py,gloss,explanation},i) => {
+      const button = element('button','');
+      button.className = 'tone' + i%6;
+      const hanzi = element('span',chunks[i]);
+      hanzi.lang = 'zh-CN';
+      hanzi.className = 'hanzi';
+      button.append(element('span',py),hanzi,element('b',gloss));
+      button.onclick = () => {
+        for (const other of buttons) other.setAttribute('aria-pressed',String(other === button));
+        detail.className = 'wordDetail ' + button.className;
+        detail.replaceChildren(element('b',term),' ',explanation);
+      };
+      return button;
+    });
+    words.append(...buttons);
+    body.append(words,detail);
+    buttons[0].click();
+  }
+
+  function showNotes(body,heading,items,vocabulary) {
+    const notes = element('div','');
+    notes.className = 'phraseNotes';
+    items.forEach(({term,example,explanation},i) => {
+      const note = element('div','');
+      const match = vocabulary.findIndex(word => word.term === (example || term) || example?.startsWith(word.term));
+      note.className = 'tone' + (match < 0 ? i : match)%6;
+      if (example && example !== term) note.append(element('b',example));
+      note.append(element('b',term),element('p',explanation));
+      notes.append(note);
+    });
+    body.append(element('h4',heading),notes);
+  }
+
   function openEntry(entry) {
     active = entry;
     phrase.value = entry.input;
@@ -112,14 +169,18 @@
     const r = entry.result, body = $('breakdown');
     body.replaceChildren();
     if (r.reason) body.append(line('Correction:',r.zh),line('Reason:',r.reason));
-    const title = element('h3',(r.language === 'en' ? 'Mandarin: ' : '') + r.zh);
-    title.lang = 'zh-CN';
-    body.append(title,line('Pinyin:',r.py),line('Meaning:',r.en));
+    body.append(element('h3',r.en));
     if (r.alternative) body.append(element('p',r.alternative));
-    for (const [heading,items] of [['Vocabulary & Grammar',r.vocabulary],['Grammar Structures',r.grammar]]) {
-      body.append(element('h4',heading));
-      for (const item of items) body.append(line(item.term,'— ' + item.explanation));
+    const chunks = matchSentence(r);
+    if (chunks) showSentence(body,r,chunks);
+    else {
+      const sentence = element('div',r.zh);
+      sentence.lang = 'zh-CN';
+      sentence.className = 'hanzi';
+      body.append(sentence,element('p',r.py));
+      showNotes(body,'Vocabulary',r.vocabulary,r.vocabulary);
     }
+    showNotes(body,'Grammar structures',r.grammar,r.vocabulary);
     $('discussion').replaceChildren();
     for (const turn of entry.turns)
       $('discussion').append(element('b',turn.question),element('p',turn.answer));

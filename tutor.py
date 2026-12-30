@@ -122,8 +122,9 @@ return {"invalid":true}. Use this JSON format for a valid phrase:
 {"language":"en","zh":"final Mandarin","py":"tone-marked pinyin",
 "en":"natural English meaning","reason":"short reason for correction or empty string",
 "alternative":"brief ambiguity note or empty string",
-"vocabulary":[{"term":"expression","explanation":"meaning and role"}],
-"grammar":[{"term":"pattern","explanation":"how it works here"}]}.
+"vocabulary":[{"term":"exact Mandarin chunk","py":"tone-marked pinyin",
+"gloss":"short English label","explanation":"meaning and role"}],
+"grammar":[{"term":"pattern","example":"exact Mandarin excerpt","explanation":"how it works here"}]}.
 Set language to "en" for English input or "zh" for Mandarin input.
 For English, translate into natural everyday Mandarin matching the register. Choose the
 most likely interpretation. Mention an alternative only for meaningful ambiguity.
@@ -132,6 +133,11 @@ or unnatural wording and explain why in reason. Never rewrite just for style.
 Base every explanation, meaning and pinyin on the final sentence. Use tone marks,
 never tone numbers. Explain in concise learner-friendly English. Group meaningful
 expressions and fixed compounds by actual meaning, not individual characters.
+The vocabulary is a visual sentence diagram. Cover all of zh in reading order,
+including repeated words, omitting only punctuation and whitespace. Each term must
+be a literal contiguous substring. Space pinyin syllables and keep glosses to
+1-4 words (use a function label for particles). For grammar, quote the shortest
+contiguous example from zh that illustrates the pattern.
 Explain particles and measure words in context. Separately identify useful structures
 and word order with patterns. Keep both lists nonempty, even for short expressions.
 """,dict(phrase=phrase))
@@ -152,6 +158,12 @@ and word order with patterns. Keep both lists nonempty, even for short expressio
             raise ValueError()
         answer[key] = [dict(term=field(item,'term'),explanation=field(item,'explanation',800))
                        for item in items]
+        # Keep the full translation usable even when diagram annotations are missing.
+        for item, source in zip(answer[key], items):
+            for name in (('py','gloss') if key == 'vocabulary' else ('example',)):
+                value = source.get(name)
+                if isinstance(value,str) and 0 < len(value.strip()) <= 500:
+                    item[name] = value.strip()
     return answer
 
 
